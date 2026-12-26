@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Walk Bagmane Constellation</title>
-<meta name="description" content="Walk around a 3D model of Bagmane Constellation tech park, Bengaluru, in your browser.">
+<meta name="description" content="Walk and drive around a 3D model of Bagmane Constellation tech park, Bengaluru, in your browser.">
 <meta property="og:title" content="Walk Bagmane Constellation">
 <meta property="og:description" content="A walkable 3D model of the Bengaluru tech park, built from open map data.">
 <meta property="og:image" content="https://himanshu13ps.github.io/bagmane-constellation-3d/textures/preview.jpg">
@@ -19,23 +19,40 @@
 
 <main id="start" class="sign">
   <h1>Bagmane Constellation</h1>
-  <p>Walk the tech park, starting under Aquila.</p>
+  <p>Walk it, drive it, run a few errands. You start under Aquila.</p>
   <button id="go" disabled><span id="bar"></span><b id="goText">Loading the campus</b></button>
-  <dl class="keys desk"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift</dt><dd>Run</dd><dt>V</dt><dd>Change view</dd><dt>M</dt><dd>Open map</dd></dl>
-  <dl class="keys touch"><dt>Left thumb</dt><dd>Walk, push further to run</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
+  <dl class="keys desk"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift</dt><dd>Run</dd><dt>E</dt><dd>Get in, get out, talk</dd><dt>P</dt><dd>Phone, for errands and radio</dd><dt>M</dt><dd>Map</dd></dl>
+  <dl class="keys touch"><dt>Left thumb</dt><dd>Walk, push further to run</dd><dt>Right thumb</dt><dd>Look around</dd><dt>Phone button</dt><dd>Errands, radio, camera</dd></dl>
   <small>An unofficial fan project. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Trees, textures and sky from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>.</small>
 </main>
 
 <div id="hud" hidden>
   <div id="here" class="sign small" role="status"><b id="hereName"></b><span id="hereNote"></span></div>
   <nav id="tools" class="sign small" aria-label="View options">
-    <button id="bLight" aria-pressed="false">Dusk</button>
+    <span id="purse"><b id="coins">0</b> coins</span>
+    <button id="bLight">Golden hour</button>
     <button id="bView" aria-pressed="false">Eye view</button>
+    <button id="bPhone" aria-expanded="false" aria-controls="phone">Phone</button>
   </nav>
+  <div id="goal" class="sign small" role="status" hidden><b id="goalT"></b><span id="goalC"></span><div id="goalB" hidden><i></i></div></div>
+  <div id="toast" role="status" hidden></div>
+  <p id="say" role="status" hidden></p>
+  <button id="act" hidden><kbd>E</kbd><span id="actT"></span></button>
+  <div id="speed" class="sign small" aria-hidden="true"><b id="kmh">0</b> km/h</div>
+  <div id="pedals"><button id="horn">Horn</button><button id="brake">Brake</button><button id="gas">Go</button></div>
+  <button id="bLand" class="sign small">Land the drone</button>
+  <aside id="phone" class="sign" aria-label="Phone" hidden><div class="scr">
+    <header><b id="pClock"></b><span><b id="pCoins">0</b> coins</span><button id="pX" aria-label="Close phone">Close</button></header>
+    <h2>Errands</h2><div id="errands"></div><p id="pCards"></p>
+    <h2>Tools</h2><div class="apps"><button id="sRadio"><b>Radio</b><span>Off</span></button><button id="sCam"><b>Camera</b><span>Photo mode</span></button><button id="sDrone"><b>Drone</b><span></span></button><button id="sTime"><b>Time</b><span>Skip ahead</span></button></div>
+    <div class="sets"><button id="sRain" aria-pressed="false">Rain</button><button id="sSound" aria-pressed="true">Sound</button><button id="sCine" aria-pressed="false">Film look</button></div>
+  </div></aside>
   <button id="mini" aria-label="Open map"><canvas id="miniC" width="264" height="264"></canvas></button>
   <div id="stick" aria-hidden="true"><i></i></div>
   <p id="tip" hidden></p>
 </div>
+<div id="photo" class="sign small" hidden><label for="fov">Zoom</label><input id="fov" type="range" min="18" max="85" value="50"><button id="snap">Save photo</button><button id="photoX">Done</button></div>
+<div id="flash" aria-hidden="true"></div>
 
 <dialog id="map" class="sign">
   <header><h2>Where to?</h2><button id="mapX" aria-label="Close map">Close</button></header>

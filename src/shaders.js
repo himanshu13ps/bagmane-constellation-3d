@@ -7,10 +7,11 @@ export const U = {
   uNight: { value: 0 }, uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3() },
   uMats: { value: null }, uPal: { value: null }, uSky: { value: null }, uSkyRows: { value: 0.52 },
   uCube: { value: null }, uCubeOn: { value: 0 }, uFar: { value: null }, uFarMat: { value: new THREE.Matrix4() }, uFarOn: { value: 0 },
-  uLamp: { value: null }, uFogCol: { value: new THREE.Color() }, uFogA: { value: new THREE.Vector2(110, 2300) }, uNearR: { value: 55 }
+  uLamp: { value: null }, uGold: { value: 0 }, uRain: { value: 0 }, uWet: { value: 0 }, uTop: { value: null }, uTopMat: { value: new THREE.Matrix4() }, uTopOn: { value: 0 }, uHeadP: { value: new THREE.Vector4() }, uHeadD: { value: new THREE.Vector3(1, 0, 0) }, uFogCol: { value: new THREE.Color() }, uFogA: { value: new THREE.Vector2(110, 2300) }, uNearR: { value: 55 }
 };
 
 export const COMMON = /* glsl */`
+uniform float uGold,uRain,uWet,uTopOn; uniform highp sampler2D uTop; uniform mat4 uTopMat; uniform vec4 uHeadP; uniform vec3 uHeadD;
 uniform float uNight,uTime,uFarOn,uSkyRows,uCubeOn; uniform vec3 uSun,uSunCol,uSkyAmb,uGndAmb,uFogCol,uPlayer; uniform vec2 uFogA;
 uniform sampler2D uSky,uLamp; uniform highp sampler2D uFar; uniform mat4 uFarMat; uniform samplerCube uCube;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
@@ -30,12 +31,20 @@ vec3 skyCol(vec3 d){
   float el=asin(clamp(d.y,-1.,1.));
   vec3 day=pow(textureLod(uSky,vec2(.5-atan(-d.z,d.x)/6.2831853,1.-clamp((.5-el/3.14159265)/uSkyRows,.001,.999)),0.).rgb,vec3(1.))*1.55;
   day=mix(day,uFogCol*1.02,smoothstep(.10,-.01,d.y)*.85);
-  float s=max(dot(d,uSun),0.);day+=vec3(1.,.93,.8)*(pow(s,900.)*14.+pow(s,24.)*.12);
+  float up=max(d.y,0.),lum=dot(day,vec3(.3,.6,.1));
+  vec3 gold=mix(vec3(1.25,.50,.20),vec3(.95,.46,.38),smoothstep(0.,.16,up));gold=mix(gold,vec3(.36,.40,.62),smoothstep(.10,.60,up));
+  day=mix(day,gold*(.42+.62*smoothstep(.2,1.3,lum))+vec3(.30,.13,.09)*smoothstep(.7,1.4,lum),uGold);
+  float s=max(dot(d,uSun),0.);day+=mix(vec3(1.,.93,.8),vec3(1.,.55,.22),uGold)*(pow(s,900.)*14.+pow(s,24.)*.12+pow(s,5.)*.35*uGold)*(1.-uRain);
+  day=mix(day,mix(vec3(.50,.54,.58),vec3(.27,.30,.34),smoothstep(0.,.7,up))*(.75+.35*vn(d.xz/(up+.18)*1.4+uTime*.01)),uRain*.96);
   float t=max(d.y,0.);vec3 dusk=mix(vec3(.62,.30,.20),vec3(.17,.15,.30),smoothstep(0.,.2,t));dusk=mix(dusk,vec3(.022,.038,.13),smoothstep(.12,.75,t));
-  return mix(day,dusk*.55,uNight);
+  dusk=mix(dusk,vec3(.10,.10,.13),uRain*.8);return mix(day,dusk*.55,uNight);
 }
 vec3 aerial(vec3 c,float d){return mix(c,uFogCol,.9*(1.-exp(-max(d-uFogA.x,0.)/uFogA.y)));}
-vec3 lampLight(vec3 w){return uNight*vec3(1.,.70,.40)*texture(uLamp,vec2(w.x,-w.z)/1400.+.5).r*exp(-max(w.y,0.)*.16);}
+vec3 lampLight(vec3 w){
+  vec3 c=uNight*vec3(1.,.70,.40)*texture(uLamp,vec2(w.x,-w.z)/1400.+.5).r*exp(-max(w.y,0.)*.16);
+  if(uHeadP.w>.01){vec3 q=w-uHeadP.xyz;float z=dot(q,uHeadD);if(z>0.&&z<60.){vec3 l=q-uHeadD*z;vec3 sd=normalize(cross(uHeadD,vec3(0.,1.,0.)));float a=(abs(dot(l,sd))-.7)/(z*.42+.5),b=l.y/(z*.13+.45);c+=vec3(1.,.95,.84)*uHeadP.w*exp(-max(a,0.)*max(a,0.)*3.-b*b)*smoothstep(0.,2.5,z)*1.5/(1.+z*z*.0045);}}
+  return c;}
+float openSky(vec3 w){if(uTopOn<.5)return 1.;vec3 p=(uTopMat*vec4(w,1.)).xyz;if(any(lessThan(p.xy,vec2(.002)))||any(greaterThan(p.xy,vec2(.998))))return 1.;return step(p.z-.004,texture(uTop,p.xy).r);}
 `;
 
 // AgX with a little more contrast and colour, close to the "medium high contrast" look of the Blender renders
@@ -108,18 +117,23 @@ export const solid = () => patch(new THREE.MeshStandardMaterial({ envMapIntensit
   ...SET, key: 'solid', vert: 'attribute float aMat;' + TABLE_V, vertMain: fetchM('aMat') + 'vPal=vec3(1.);vR=.5;vU=vec2(0.);'
 });
 
-export function ground(maps, { scale = 4, tint = [1, 1, 1], sat = 1, second = null, rough = .95, key }) {
+export function ground(maps, { scale = 4, tint = [1, 1, 1], sat = 1, second = null, rough = .95, wetness = 1, key }) {
   const m = new THREE.MeshStandardMaterial({ roughness: rough });
   const u = { tA: { value: maps.a }, tN: { value: maps.n || null }, tB: { value: maps.b || null } };
   patch(m, {
     key: 'g' + key,
-    frag: `uniform sampler2D tA,tN,tB;vec3 gN;`,
+    frag: `#define PUD ${wetness.toFixed(2)}\nuniform sampler2D tA,tN,tB;vec3 gN;`,
     color: `
       vec2 g=vW.xz/${scale.toFixed(2)};vec3 a=texture(tA,g).rgb,a2=texture(tA,mat2(.76,-.65,.65,.76)*g*.37).rgb;
       a=mix(a,a2,smoothstep(.35,.65,vn(vW.xz*.05)));
       ${maps.b ? `a=mix(a,texture(tB,vW.xz/${(second || 9).toFixed(1)}).rgb,smoothstep(.55,.72,vn(vW.xz*.045)*.7+vn(vW.xz*.2)*.3));` : ''}
       float gl=dot(a,vec3(.3,.6,.1));a=mix(vec3(gl),a,${sat.toFixed(2)})*vec3(${tint.map(x => x.toFixed(3)).join(',')});
-      a*=.80+.28*vn(vW.xz*.021)+.10*vn(vW.xz*.31);diffuseColor.rgb=a;`,
+      a*=.80+.28*vn(vW.xz*.021)+.10*vn(vW.xz*.31);diffuseColor.rgb=a;float wet=0.,pud=0.;if(uWet>.01){wet=uWet*openSky(vW+vec3(0.,.3,0.));pud=wet*smoothstep(.62-.22*uWet,.74,vn(vW.xz*.16)*.65+vn(vW.xz*.7)*.35)*PUD;diffuseColor.rgb*=mix(1.,.50,wet*(.6+.4*PUD));}`,
+    rough: 'roughnessFactor=mix(roughnessFactor,mix(.55,.06,pud),wet);',
+    emissive: `if(wet>.01&&PUD>.1){vec3 v=normalize(vW-cameraPosition);float dd=length(vW-cameraPosition);vec2 rp=vec2(0.);if(uRain>.05&&dd<26.){vec2 gc=floor(vW.xz*2.6),gf=fract(vW.xz*2.6)-.5;float hh=h21(gc),tt=fract(uTime*1.3+hh*7.);float rr=length(gf-(vec2(hh,h11(hh*91.))-.5)*.4);rp=normalize(gf+.001)*sin((rr-tt*.45)*42.)*smoothstep(.10,0.,abs(rr-tt*.45))*(1.-tt)*uRain*.35;}
+      vec3 nn=normalize(vec3((vn(vW.xz*3.)-.5)*.05*(1.-pud*.8)+rp.x,1.,(vn(vW.zx*3.1+7.)-.5)*.05*(1.-pud*.8)+rp.y));vec3 rr=reflect(v,nn);rr.y=abs(rr.y);
+      float fr=.03+.97*pow(1.-max(dot(-v,nn),0.),4.2);vec3 e=uCubeOn>.5?textureLod(uCube,rr,mix(4.,1.2,pud)).rgb:skyCol(rr);
+      totalEmissiveRadiance+=e*fr*mix(.32,.9,pud)*wet+lampLight(vW)*.10*wet;}`,
     normal: maps.n ? `{vec3 nt=texture(tN,vW.xz/${scale.toFixed(2)}).xyz*2.-1.;float k=exp(-length(vW-cameraPosition)*.03);normal=normalize(normal+(viewMatrix*vec4(nt.x,0.,-nt.y,0.)).xyz*.55*k);}` : ''
   });
   const o = m.onBeforeCompile; m.onBeforeCompile = s => { o(s); Object.assign(s.uniforms, u); };

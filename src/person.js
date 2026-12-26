@@ -8,9 +8,10 @@ const PARENT = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', arm
 const NAMES = Object.keys(J), ID = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 
 class Loft {
-  constructor() { this.p = []; this.i = []; this.w = []; this.j = []; this.c = []; this.r = []; }
+  constructor(q = 1) { this.q = q; this.t = []; this.parts = new Map(); this.p = []; this.i = []; this.w = []; this.j = []; this.c = []; this.r = []; }
   // rings: [{c:[x,y,z], a, b, w:[[bone,weight]..], pow}], a = half-width, b = half-depth
   tube(rings, col, rough, n = 18, cap0 = true, cap1 = true, shape) {
+    n = Math.max(6, Math.round(n * this.q));
     const base = this.p.length / 3;
     rings.forEach((r, k) => { for (let q = 0; q < n; q++) { const t = q / n * Math.PI * 2; let x = Math.cos(t), z = Math.sin(t); const e = r.pow || 1; x = Math.sign(x) * Math.abs(x) ** e * r.a; z = Math.sign(z) * Math.abs(z) ** e * r.b; let v = [r.c[0] + x, r.c[1], r.c[2] + z]; if (shape) v = shape(v, t, k); this.push(v, r.w, col, rough); } });
     for (let k = 0; k < rings.length - 1; k++) for (let q = 0; q < n; q++) { const a = base + k * n + q, b = base + k * n + (q + 1) % n, c = a + n, d = b + n; this.i.push(a, b, d, a, d, c); }
@@ -19,16 +20,17 @@ class Loft {
     // tubes are wound so that faces point outwards for upward lofts
     for (let q = 0; q < 0; q++);
   }
-  push(v, w, c, r) { this.p.push(...v); const W = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4); while (W.length < 4) W.push(['hips', 0]); const s = W.reduce((a, b) => a + b[1], 0) || 1; this.j.push(...W.map(x => ID[x[0]])); this.w.push(...W.map(x => x[1] / s)); this.c.push(...c); this.r.push(r); }
+  push(v, w, c, r) { this.p.push(...v); const W = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4); while (W.length < 4) W.push(['hips', 0]); const s = W.reduce((a, b) => a + b[1], 0) || 1; this.j.push(...W.map(x => ID[x[0]])); this.w.push(...W.map(x => x[1] / s)); this.c.push(...c); this.r.push(r); this.t.push(this.parts.get(c) || 0); }
   build() {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(this.j, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.w, 4)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aRough', new THREE.Float32BufferAttribute(this.r, 1)); g.setIndex(this.i); g.computeVertexNormals(); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(this.j, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.w, 4)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aRough', new THREE.Float32BufferAttribute(this.r, 1)); g.setAttribute('aPart', new THREE.Float32BufferAttribute(this.t, 1)); g.setIndex(this.i); g.computeVertexNormals(); return g;
   }
 }
 const lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const col = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export class Person {
-  constructor() {
-    const L = new Loft(), skin = col('#8a5a3c'), shirt = col('#d9dee3'), trouser = col('#232a38'), shoe = col('#e8e6e0'), sole = col('#b9b4a8'), hair = col('#15110f'), bag = col('#1d3a34'), bag2 = col('#16201f'), belt = col('#2a1c14');
+  constructor({ detail = 1, kurta = false } = {}) {
+    const L = new Loft(detail), skin = col('#8a5a3c'), shirt = col('#d9dee3'), trouser = col('#232a38'), shoe = col('#e8e6e0'), sole = col('#b9b4a8'), hair = col('#15110f'), bag = col('#1d3a34'), bag2 = col('#16201f'), belt = col('#2a1c14');
+    [[skin, 1], [shirt, 2], [trouser, 3], [hair, 4], [bag, 5], [bag2, 5]].forEach(([c, i]) => L.parts.set(c, i));
     const ring = (x, y, z, a, b, w, pow) => ({ c: [x, y, z], a, b, w, pow });
     // torso and shirt
     const tw = y => { const s = sm(1.0, 1.14, y), c = sm(1.14, 1.32, y); return [['hips', 1 - s], ['spine', s * (1 - c)], ['chest', s * c]]; };
@@ -36,6 +38,8 @@ export class Person {
     L.tube([[1.495, .064, .060], [1.522, .064, .061], [1.524, .058, .055]].map(([y, a, b]) => ring(0, y, -.008, a, b, [['neck', .5], ['chest', .5]])), shirt, .85, 20, false, false);          // collar
     L.tube([[.930, .161, .1155], [.962, .161, .1155]].map(([y, a, b]) => ring(0, y, -.008, a, b, [['hips', 1]], .88)), belt, .5, 26, false, false);
     L.tube([[.80, .118, .098], [.86, .152, .112], [.92, .158, .113], [.955, .156, .111]].map(([y, a, b]) => ring(0, y, -.006, a, b, [['hips', 1]], .9)), trouser, .9, 26);
+    if (kurta) { L.tube([[1.02, .163, .117], [.95, .172, .125], [.86, .182, .134], [.75, .192, .146], [.64, .200, .158], [.575, .204, .164]].map(([y, a, b]) => { const h = sm(.62, .98, y); return ring(0, y, -.004, a, b, [['hips', .25 + .75 * h], ['legL', (1 - h) * .375], ['legR', (1 - h) * .375]], .92); }), shirt, .85, 26, false, false);
+      L.tube([[1.80, .060, .050, -.040], [1.70, .084, .050, -.066], [1.58, .088, .044, -.080], [1.46, .096, .036, -.098], [1.36, .088, .028, -.122], [1.27, .050, .016, -.130]].map(([y, a, b, z]) => ring(0, y, z, a, b, [['head', sm(1.38, 1.62, y)], ['chest', 1 - sm(1.38, 1.62, y)]])), hair, .6, 18); }
     // neck and head
     L.tube([[1.47, .054, .056], [1.53, .050, .053], [1.60, .050, .056]].map(([y, a, b]) => ring(0, y, -.004, a, b, [['neck', 1 - sm(1.5, 1.6, y)], ['head', sm(1.5, 1.6, y)]])), skin, .6, 18, false, false);
     const H = [[1.555, .026, .034, .042], [1.568, .044, .056, .034], [1.59, .056, .076, .020], [1.62, .064, .088, .010], [1.66, .070, .094, .004], [1.70, .073, .097, 0], [1.74, .072, .096, -.003], [1.775, .064, .086, -.006], [1.80, .046, .064, -.009], [1.814, .020, .030, -.010]];
@@ -71,8 +75,11 @@ export class Person {
     const bones = NAMES.map(n => { const b = new THREE.Bone(); b.name = n; return b; }); NAMES.forEach((n, i) => { const p = PARENT[n], o = J[n], q = p ? J[p] : [0, 0, 0]; bones[i].position.set(o[0] - q[0], o[1] - q[1], o[2] - q[2]); if (p) bones[ID[p]].add(bones[i]); });
     const m = this.mesh = new THREE.SkinnedMesh(g, mat); m.add(bones[0]); m.bind(new THREE.Skeleton(bones)); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; this.b = Object.fromEntries(NAMES.map((n, i) => [n, bones[i]])); this.root = new THREE.Group(); this.root.add(m); this.phase = 0; this.amt = 0; this.run = 0; this.t = 0;
   }
+  // seated: 'car' style chair pose for the auto and the scooter
+  sit(steer = 0) { this.animate(0, 0); const b = this.b; for (const [s, k] of [['L', 1], ['R', -1]]) { b['leg' + s].rotation.x = -1.42; b['leg' + s].rotation.z = k * .13; b['shin' + s].rotation.x = 1.36; b['foot' + s].rotation.x = .05; b['arm' + s].rotation.x = -.86 + k * steer * .22; b['arm' + s].rotation.z = k * .10; b['fore' + s].rotation.x = -.42; } b.hips.position.y = .94; b.spine.rotation.x = .03; b.head.rotation.x = 0; b.head.rotation.y = steer * .35; }
   // v: ground speed in m/s
   animate(dt, v) {
+    this.b.head.rotation.y = 0;
     this.t += dt; const b = this.b, target = Math.min(1, v / 1.3), r = sm(2.6, 4.6, v); this.amt += (target - this.amt) * Math.min(1, dt * 9); this.run += (r - this.run) * Math.min(1, dt * 6); const a = this.amt, k = this.run;
     const stride = lerp(1.45, 2.5, k); this.phase += dt * v / stride * Math.PI * 2; const p = this.phase;
     for (const [s, o] of [['L', 0], ['R', Math.PI]]) {
@@ -84,6 +91,7 @@ export class Person {
       b['leg' + s].rotation.z = (s === 'L' ? 1 : -1) * .012;
       const g = Math.sin(q + Math.PI) * lerp(.36, .75, k) * a, sg = s === 'L' ? 1 : -1; b['arm' + s].rotation.x = -g + .03 + Math.sin(this.t * 1.1 + o) * .012; b['arm' + s].rotation.z = sg * lerp(.085, .16, k); b['fore' + s].rotation.x = -(.16 + lerp(.20, 1.35, k) * a + Math.max(0, g) * .45); b['hand' + s].rotation.z = -sg * .06;
     }
+    if (this.carry) for (const [s, k] of [['L', 1], ['R', -1]]) { b['arm' + s].rotation.x = -.42; b['arm' + s].rotation.z = -k * .02; b['fore' + s].rotation.x = -1.12; }
     const bob = Math.cos(p * 2) * lerp(.018, .035, k) * a; b.hips.position.y = J.hips[1] - .010 * a - .03 * k * a + bob; b.hips.position.x = Math.sin(p) * -.014 * a; b.hips.rotation.y = Math.sin(p) * .10 * a; b.hips.rotation.z = Math.sin(p) * .025 * a;
     b.spine.rotation.x = lerp(.02, .13, k) * a; b.chest.rotation.y = -Math.sin(p) * .15 * a; b.chest.rotation.x = Math.sin(this.t * 1.5) * .008 + .02; b.neck.rotation.y = Math.sin(p) * .05 * a; b.head.rotation.x = -lerp(.02, .10, k) * a;
   }

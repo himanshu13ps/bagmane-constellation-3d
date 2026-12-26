@@ -1,6 +1,6 @@
 # Walk Bagmane Constellation
 
-A walkable 3D model of the Bagmane Constellation tech park in Bengaluru, in the browser. You start under Aquila and can walk to Virgo, Qualcomm (Carina), Taurus 1 to 4, Phoenix and Orion.
+A small open world set in the Bagmane Constellation tech park in Bengaluru, in the browser. You start under Aquila and can walk, or drive any vehicle you find, to Virgo, Qualcomm (Carina), Taurus 1 to 4, Phoenix, Orion and out along the Outer Ring Road. There is no violence: people step aside, vehicles never break, and a failed errand can always be tried again.
 
 **Open it:** https://himanshu13ps.github.io/bagmane-constellation-3d/
 
@@ -13,7 +13,23 @@ A walkable 3D model of the Bagmane Constellation tech park in Bengaluru, in the 
 | Look | Mouse (click the view first) | Drag on the right |
 | First person | V | Eye view button |
 | Map, jump to a building | M | Tap the small map |
-| Dusk or daylight | L | Dusk button |
+| Get in, get out, talk | E | Yellow button |
+| Drive | W A S D, Space for handbrake, H to honk | Stick and pedals |
+| Phone: errands, radio, camera, drone, rain | P | Phone button |
+| Next radio station | R | In the phone |
+| Photo mode | C | In the phone |
+| Drone, once rented | G | In the phone |
+| Skip to golden hour, night or day | L | Time button |
+
+## Things to do
+
+- **Auto shift:** pick up colleagues and drop them before stand-up.
+- **Chai run:** carry three cups across campus without spilling.
+- **Beat the Ring Road:** a timed lap through seven checkpoints.
+- **Last parking spot:** slot a car into the only free bay.
+- **Lost ID cards:** ten are hidden around the campus.
+
+Coins, cards and best times are saved in your browser only.
 
 ## Run it on your computer
 
@@ -23,13 +39,14 @@ There is no build step. Serve the folder with any web server and open the addres
 
 Opening `index.html` directly as a file will not work, because browsers block module scripts there.
 
-Useful address options: `?q=low` or `?q=high` sets the detail level, `?dusk` starts at dusk.
+Useful address options: `?q=low` or `?q=high` sets the detail level, `?dusk` starts at night, `?t=17` starts at that hour, `?rain` starts in the rain.
 
 ## How it is put together
 
 - `tools/01_prep_map.py` turns OpenStreetMap data into roads, plots, trees and building outlines.
 - `tools/heroes.py`, `city.py` and `props.py` model the buildings, neighbourhood and vehicles. The same scripts built the Blender scene.
 - `tools/export_web.py` packs the result into `data/`: quantised, gzipped geometry, the lane network, and a distance field used for collision.
+- `src/day.js` runs the clock and the weather, `vehicle.js` the driving, `people.js` the crowd, `play.js` the errands, `sound.js` every sound and the radio (all synthesised in the browser), and `post.js` the optional film look.
 - `src/` is the page itself: [three.js](https://threejs.org), with shaders that recreate the facade materials.
 
 To rebuild `data/` you need Python with `bpy`, `shapely`, `scipy` and `opencv-python`:

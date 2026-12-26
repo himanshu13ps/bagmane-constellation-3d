@@ -46,7 +46,7 @@ export class Foliage {
         vW=w.xyz;vN=normalize(mat3(im)*normal);vH=h(im[3].xz);gl_Position=projectionMatrix*viewMatrix*w;}`.replace('void main', 'float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}\nvoid main'),
       fragmentShader: `${COMMON}${LIT}uniform sampler2D map;uniform float uAlb;varying vec2 vT;varying vec3 vN,vW;varying float vH;
         void main(){vec4 t=texture(map,vT);if(t.a<.42)discard;vec3 alb=t.rgb*mix(vec3(.34,.58,.36),vec3(.50,.63,.36),vH);
-        if(uAlb>.5){gl_FragColor=vec4(sqrt(alb*(.62+.38*vN.y)),1.);return;}
+        if(uAlb>.5){gl_FragColor=vec4(sqrt(alb*(.62+.38*vN.y)),1.);return;}float nr=length(cameraPosition-vW);if(nr<7.&&h21(floor(gl_FragCoord.xy))>smoothstep(2.,7.,nr))discard;
         vec3 V=normalize(cameraPosition-vW);vec3 n=normalize(vN);float d=length(cameraPosition-vW);
         gl_FragColor=vec4(aerial(leafLight(alb,n,vW,V,.55+.45*clamp(n.y*.6+.6,0.,1.)),d),1.);${OUTC}}`
     });
@@ -86,7 +86,7 @@ export class Foliage {
   update(x, y, force) {
     if (!force && Math.hypot(x - this.last[0], y - this.last[1]) < 4) return; this.last = [x, y]; const R = U.uNearR.value, c = this.parts.map(() => 0), o = new THREE.Object3D(), e = Math.ceil(R / 40);
     const cx = Math.floor(x / 40), cy = Math.floor(y / 40), L = []; for (let i = -e; i <= e; i++) for (let j = -e; j <= e; j++) for (const t of this.grid.get((cx + i) + ',' + (cy + j)) || []) { const d = Math.hypot(this.x[t] - x, this.y[t] - y); if (d < R) L.push(t); }
-    U.uPlayer.value.set(x, 0, -y);
+    U.uPlayer.value.set(x, 0, -y); this.hedge(x, y);
     for (const t of L) { const k = this.v[t], p = this.parts[k]; if (c[k] >= this.cap) continue; this.pose(o, t); p.wood.setMatrixAt(c[k], o.matrix); p.leaf && p.leaf.setMatrixAt(c[k], o.matrix); c[k]++; }
     this.parts.forEach((p, k) => { p.wood.count = c[k]; p.wood.instanceMatrix.needsUpdate = true; if (p.leaf) { p.leaf.count = c[k]; p.leaf.instanceMatrix.needsUpdate = true; } });
   }
@@ -96,13 +96,14 @@ export class Foliage {
     const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), cards = this.hi ? 20 : 12;
     for (let i = 0; i < cards; i++) { const a = i * 2.4, u = Math.sqrt((i + .5) / cards), h = .16 + .62 * Math.sqrt(1 - u * u * .85), w = .74 + rnd() * .25, b = i & 1; e.set(-.25 - rnd() * .9, a + Math.PI, (rnd() - .5) * .8, 'YXZ'); q.setFromEuler(e); for (const k of [0, 1, 2, 0, 2, 3]) { v.set((k === 0 || k === 3 ? -.5 : .5) * w, k < 2 ? -.35 * w : .5 * w, 0).applyQuaternion(q); v.x += Math.sin(a) * u * .42; v.z += Math.cos(a) * u * .42; v.y += h; P.push(v.x, Math.max(.0, v.y), v.z); const l = Math.hypot(v.x, v.y - .1, v.z) || 1; N.push(v.x / l, (v.y - .1) / l, v.z / l); T.push(((k === 0 || k === 3 ? .004 : .996) + b) * .5, k < 2 ? 0 : 1); } }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2));
-    const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([xy.x[i], -xy.y[i], sc[i] / 100, r[i] / 256], i * 4); g.setAttribute('aT', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
+    const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set([xy.x[i], -xy.y[i], sc[i] / 100, r[i] / 256], i * 4); const cell = new Map(); for (let i = 0; i < n; i++) { const k = Math.floor(xy.x[i] / 20) + ',' + Math.floor(xy.y[i] / 20); (cell.get(k) || cell.set(k, []).get(k)).push(i); } const cap = this.hi ? 5000 : 1500, live = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); live.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aT', live); g.instanceCount = 0;
+    this.hedge = (px, py) => { const R = this.hi ? 76 : 42, e = Math.ceil(R / 20), cx = Math.floor(px / 20), cy = Math.floor(py / 20); let c = 0; for (let u = -e; u <= e; u++) for (let v = -e; v <= e; v++) for (const i of cell.get((cx + u) + ',' + (cy + v)) || []) if (c < cap) live.array.set(a.subarray(i * 4, i * 4 + 4), 4 * c++); g.instanceCount = c; live.needsUpdate = true; };
     const m = new THREE.ShaderMaterial({
       uniforms: { ...U, map: { value: map } }, side: THREE.DoubleSide,
-      vertexShader: `attribute vec4 aT;uniform float uTime;varying vec2 vT;varying vec3 vW,vN;varying float vH;
-        void main(){float a=aT.w*6.283,ca=cos(a),sa=sin(a);mat2 R=mat2(ca,sa,-sa,ca);vec3 p=position*aT.z;p.xz=R*p.xz;vN=normal;vN.xz=R*vN.xz;p.x+=p.y*.02*sin(uTime*2.+aT.x);vW=p+vec3(aT.x,.03,aT.y);if(length(cameraPosition.xz-aT.xy)>${this.hi ? 120 : 60}.)vW=vec3(0.,-60.,0.);vH=clamp(position.y,0.,1.);vT=uv;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+      vertexShader: `attribute vec4 aT;uniform float uTime;uniform vec3 uPlayer;varying vec2 vT;varying vec3 vW,vN;varying float vH;
+        void main(){float a=aT.w*6.283,ca=cos(a),sa=sin(a);mat2 R=mat2(ca,sa,-sa,ca);vec3 p=position*aT.z;p.xz=R*p.xz;vN=normal;vN.xz=R*vN.xz;p.x+=p.y*.02*sin(uTime*2.+aT.x);vW=p+vec3(aT.x,.03,aT.y);if(length(uPlayer.xz-aT.xy)>${this.hi ? 74 : 40}.)vW=vec3(0.,-60.,0.);vH=clamp(position.y,0.,1.);vT=uv;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
       fragmentShader: `${COMMON}${LIT}uniform sampler2D map;varying vec2 vT;varying vec3 vW,vN;varying float vH;
-        void main(){vec4 t=texture(map,vT);if(t.a<.4)discard;vec3 V=normalize(cameraPosition-vW);gl_FragColor=vec4(aerial(leafLight(t.rgb*vec3(.40,.70,.36),normalize(vN),vW,V,.25+.75*vH),length(cameraPosition-vW)),1.);${OUTC}}`
+        void main(){vec4 t=texture(map,vT);if(t.a<.4)discard;float nr=length(cameraPosition-vW);if(nr<3.5&&h21(floor(gl_FragCoord.xy))>smoothstep(1.2,3.5,nr))discard;vec3 V=normalize(cameraPosition-vW);gl_FragColor=vec4(aerial(leafLight(t.rgb*vec3(.40,.70,.36),normalize(vN),vW,V,.25+.75*vH),length(cameraPosition-vW)),1.);${OUTC}}`
     });
     const k = new THREE.Mesh(g, m); k.frustumCulled = false; this.scene.add(k);
   }
