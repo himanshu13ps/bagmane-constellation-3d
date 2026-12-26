@@ -43,10 +43,11 @@ Useful address options: `?q=low` or `?q=high` sets the detail level, `?dusk` sta
 
 ## How it is put together
 
+- `tools/vehicles.py`, `tools/people.py` and `tools/motion.py` turn the downloaded models and motion capture into the small files in `data/v/` and `data/motion.bin`.
 - `tools/01_prep_map.py` turns OpenStreetMap data into roads, plots, trees and building outlines.
 - `tools/heroes.py`, `city.py` and `props.py` model the buildings, neighbourhood and vehicles. The same scripts built the Blender scene.
 - `tools/export_web.py` packs the result into `data/`: quantised, gzipped geometry, the lane network, and a distance field used for collision.
-- `src/day.js` runs the clock and the weather, `vehicle.js` the driving, `people.js` the crowd, `play.js` the errands, `sound.js` every sound and the radio (all synthesised in the browser), and `post.js` the optional film look.
+- `src/day.js` runs the clock and the weather, `vehicle.js` the driving, `cars.js` the vehicle models, `person.js` and `people.js` the walker and the crowd, `play.js` the errands, `sound.js` every sound and the radio (all synthesised in the browser), and `post.js` the optional film look.
 - `src/` is the page itself: [three.js](https://threejs.org), with shaders that recreate the facade materials.
 
 To rebuild `data/` you need Python with `bpy`, `shapely`, `scipy` and `opencv-python`:
@@ -63,4 +64,5 @@ This is an unofficial fan project, not connected to Bagmane, Amazon, Qualcomm or
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The files in `data/` are derived from it and are available under the [ODbL](https://opendatacommons.org/licenses/odbl/).
 - Trees, textures and sky: [Poly Haven](https://polyhaven.com), CC0.
+- Vehicles and people: Sketchfab artists under CC BY 4.0, and motion from the CMU motion capture database. Full list in [data/CREDITS.md](data/CREDITS.md).
 - three.js: MIT. Anek Latin typeface by Ek Type: SIL Open Font License. Both licences are in `vendor/`.

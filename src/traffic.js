@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 import { solid, patch } from './shaders.js';
 import { solidGeo } from './foliage.js';
+import { instanced } from './cars.js';
 const key = p => p[0].toFixed(1) + ',' + p[1].toFixed(1);
 export class Traffic {
-  constructor(scene, core, props, world, count) {
-    this.world = world; this.mat = solid(); this.kinds = {}; this.types = props.meshes.filter(m => m.kind !== undefined).map((m, i) => { (this.kinds[m.kind] ||= []).push(i); return { m, half: m.dim[0], w: m.dim[1] }; });
-    const lowG = low(); this.lowM = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4 }), { key: 'low' });
-    this.types.forEach(t => { const im = new THREE.InstancedMesh(solidGeo(props, t.m, core.mats), this.mat, 140); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; scene.add(im); t.im = im; const c = core.mats.find(x => x.name === 'car_' + t.m.name.split('_')[1]?.[0]); t.col = new THREE.Color(...(c ? c.col : t.m.kind === 4 ? [.05, .25, .5] : t.m.kind === 3 ? [.6, .4, .03] : [.6, .6, .6])); });
+  constructor(scene, core, props, world, count, fleet) {
+    this.world = world; this.mat = solid(); this.kinds = {}; this.types = []; const lowG = low(); this.lowM = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4 }), { key: 'low' });
+    for (const f of fleet) { const [half, w, hh] = f.h.dim, t = { m: { kind: f.h.kind, name: f.name, dim: [half, w, hh] }, half, w, f, paint: f.paint, ims: [instanced(f.near, f.wh, 70, false, f.map), instanced(f.far, f.wh, 220, false, f.map)] }; t.ims.forEach(i => scene.add(i)); (this.kinds[f.h.kind] ||= []).push(this.types.length); this.types.push(t); }
+    const old = props.meshes.filter(m => m.kind !== undefined && !this.kinds[m.kind]); for (const m of old) { const im = new THREE.InstancedMesh(solidGeo(props, m, core.mats), this.mat, 140); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; scene.add(im); (this.kinds[m.kind] ||= []).push(this.types.length); this.types.push({ m, half: m.dim[0], w: m.dim[1], ims: [im, im], paint: [m.kind === 3 ? [.6, .4, .03] : [.6, .6, .6]] }); }
     this.low = new THREE.InstancedMesh(lowG, this.lowM, 1800); this.low.frustumCulled = false; this.low.count = 0; this.low.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(this.low);
-    const P = core.parked, v = core.get(P.v), a = core.get(P.a), k = core.get(P.k); this.parked = []; for (let i = 0; i < P.n; i++) { const L = this.kinds[k[i]]; this.parked.push({ x: v[i] / 10, y: v[P.n + i] / 10, a: a[i] / 1000, t: L[i * 7 % L.length] }); }
+    const P = core.parked, v = core.get(P.v), a = core.get(P.a), k = core.get(P.k); this.parked = []; for (let i = 0; i < P.n; i++) { const L = this.kinds[k[i]]; this.parked.push({ x: v[i] / 10, y: v[P.n + i] / 10, a: a[i] / 1000, t: L[i * 7 % L.length], col: i * 31 % 97 }); }
     // lane graph
     this.edges = []; this.out = new Map(); const add = (p, l, rev) => { const q = rev ? [...p].reverse() : p, S = [0]; for (let i = 1; i < q.length; i++) S.push(S[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])); const n = l.o ? Math.max(1, Math.round(l.w / 3.4)) : 1; const offs = l.o ? [...Array(n)].map((_, i) => -l.w / 2 + l.w * (i + .5) / n) : [l.w / 4]; const e = { p: q, S, L: S[S.length - 1], offs, h: l.h, id: this.edges.length, from: key(q[0]), to: key(q[q.length - 1]) }; if (e.L < 1) return; this.edges.push(e); (this.out.get(e.from) || this.out.set(e.from, []).get(e.from)).push(e); };
     for (const l of core.lanes) { add(l.p, l, false); if (!l.o) add(l.p, l, true); }
@@ -20,7 +21,7 @@ export class Traffic {
   }
   spawn(c, away) {
     c.stun = 0; for (let t = 0; t < 40; t++) { const e = c.e = this.pick(); c.s = Math.random() * e.L; c.lane = Math.random(); const q = this.at(e, c.s); c.x = q[0]; c.y = q[1]; const far = away ? Math.hypot(c.x - away[0], c.y - away[1]) : 200; if (far > (t < 20 ? 170 : 130) && far < (away ? 560 : 700)  && !this.cars.some(o => o !== c && Math.hypot(o.x - c.x, o.y - c.y) < 12)) break; }
-    const r = Math.random(), k = r < .26 ? 0 : r < .46 ? 1 : r < .66 ? 2 : r < .80 ? 3 : r < .90 ? 6 : r < .95 && c.e.h < 2 ? 4 : 5, L = this.kinds[k]; c.t = L[Math.random() * L.length | 0]; c.len = this.types[c.t].half; c.hw = this.types[c.t].w; c.v = 5; c.wait = 0; const q = this.pose(c); c.x = q[0]; c.y = q[1]; c.z = q[2]; c.a = q[3];
+    const r = Math.random(), k = r < .26 ? 0 : r < .46 ? 1 : r < .66 ? 2 : r < .80 ? 3 : r < .90 ? 6 : r < .95 && c.e.h < 2 ? 4 : 5, L = this.kinds[k]; c.t = L[Math.random() * L.length | 0]; c.col = Math.random() * 97 | 0; c.len = this.types[c.t].half; c.hw = this.types[c.t].w; c.v = 5; c.wait = 0; const q = this.pose(c); c.x = q[0]; c.y = q[1]; c.z = q[2]; c.a = q[3];
   }
   at(e, s) { const S = e.S; let i = 1; while (i < S.length - 1 && S[i] < s) i++; const a = e.p[i - 1], b = e.p[i], t = Math.min(1, Math.max(0, (s - S[i - 1]) / (S[i] - S[i - 1] || 1))); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a.length > 2 ? a[2] + (b[2] - a[2]) * t : .1, Math.atan2(b[1] - a[1], b[0] - a[0])]; }
   pose(c) { const q = this.at(c.e, c.s), o = c.e.offs[Math.min(c.e.offs.length - 1, c.lane * c.e.offs.length | 0)]; return [q[0] - Math.sin(q[3]) * o, q[1] + Math.cos(q[3]) * o, q[2], q[3]]; }
@@ -39,15 +40,17 @@ export class Traffic {
       if (c.s >= e.L) { const O = (this.out.get(e.to) || []).filter(o => o.to !== e.from || o.L > 400), a0 = this.at(e, e.L)[3], ok = O.map(o => [o, Math.cos(o0(o) - a0)]).filter(x => x[1] > -.35); if (!ok.length || Math.hypot(c.x - P.x, c.y - P.y) > 680) { this.spawn(c, [P.x, P.y]); continue; } let w = ok.map(x => (.25 + Math.max(0, x[1])) * [2, 2, .5, .4][x[0].h]), r = Math.random() * w.reduce((p, q) => p + q, 0), i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++; c.s -= e.L; c.e = ok[i][0]; }
       if (c.wait > 25 && Math.hypot(c.x - P.x, c.y - P.y) > 150) { this.spawn(c, [P.x, P.y]); continue; }
       const q = this.pose(c), k = 1 - Math.exp(-dt * Math.max(2.2, c.v * .9)); let px = c.x, py = c.y; c.x += (q[0] - c.x) * k; c.y += (q[1] - c.y) * k; c.z += (q[2] - c.z) * k; if (Math.hypot(q[0] - c.x, q[1] - c.y) > 25) { c.x = q[0]; c.y = q[1]; }
-      let da = (Math.hypot(c.x - px, c.y - py) > .01 ? Math.atan2(c.y - py, c.x - px) : c.a) - c.a; da = Math.atan2(Math.sin(da), Math.cos(da)); c.a += da * Math.min(1, dt * 6);
+      let da = (Math.hypot(c.x - px, c.y - py) > .01 ? Math.atan2(c.y - py, c.x - px) : c.a) - c.a; da = Math.atan2(Math.sin(da), Math.cos(da)); c.a += da * Math.min(1, dt * 6); c.dist = ((c.dist || 0) + c.v * dt) % 62.83; c.st = (c.st || 0) + (Math.max(-.5, Math.min(.5, da * 2.2)) - (c.st || 0)) * Math.min(1, dt * 5);
     }
     this.draw(P, dt); this.trains(dt);
   }
+  colour(t, c) { const p = t.paint; return p[(c.col || 0) % p.length]; }
   draw(P, dt) {
-    const o = this.o, R = 135, put = (im, i, c, z) => { o.position.set(c.x, z, -c.y); o.rotation.set(0, c.a, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); };
-    if ((this.tick -= dt) < 0) { this.tick = .5; this.base = this.types.map(() => 0); let l = 0; for (const c of this.parked) { const d = Math.hypot(c.x - P.x, c.y - P.y), t = this.types[c.t]; if (d < R && this.base[c.t] < 100) put(t.im, this.base[c.t]++, c, .1); else if (d < 650 && l < 1500) { o.scale.set(t.half / 2, t.m.dim[2] / 1.5, t.w / .9); put(this.low, l, c, .1); o.scale.set(1, 1, 1); this.low.setColorAt(l++, t.col); } } this.lbase = l; }
-    const n = [...this.base]; let l = this.lbase; for (const c of [...this.cars, ...this.left]) { const t = this.types[c.t]; if (Math.hypot(c.x - P.x, c.y - P.y) < R * 1.3 && n[c.t] < 140) put(t.im, n[c.t]++, c, c.z); else { o.scale.set(t.half / 2, t.m.dim[2] / 1.5, t.w / .9); put(this.low, l, c, c.z); o.scale.set(1, 1, 1); this.low.setColorAt(l++, t.col); } }
-    this.types.forEach((t, i) => { t.im.count = n[i]; t.im.instanceMatrix.needsUpdate = true; }); this.low.count = l; this.low.instanceMatrix.needsUpdate = true; this.low.instanceColor.needsUpdate = true;
+    const o = this.o, R = 125, near = 34, T = this.types, put = (t, l, n, c, z) => { const im = t.ims[l], i = n[l]; if (i >= im.instanceMatrix.count) return; n[l]++; if (t.ims[0] === t.ims[1]) n[1 - l] = n[l]; o.position.set(c.x, z, -c.y); o.rotation.set(0, c.a, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (!t.f) return; const q = this.colour(t, c), A = im.geometry.attributes, live = c.v !== undefined && c.age === undefined; A.aSp.setXYZW(i, c.dist || 0, c.st || 0, 0, 0); A.aCol.setXYZW(i, q[0], q[1], q[2], live ? (c.v < 1.2 || c.stun > 0 ? 2 : 1) : 0); };
+    const box = (l, t, c, z) => { o.position.set(c.x, z, -c.y); o.rotation.set(0, c.a, 0); o.scale.set(t.half / 2, t.m.dim[2] / 1.5, t.w / .9); o.updateMatrix(); this.low.setMatrixAt(l, o.matrix); o.scale.set(1, 1, 1); this.low.setColorAt(l, this.C.setRGB(...this.colour(t, c))); }; this.C ||= new THREE.Color();
+    if ((this.tick -= dt) < 0) { this.tick = .3; this.base = T.map(() => [0, 0]); let l = 0; for (const c of this.parked) { const d = Math.hypot(c.x - P.x, c.y - P.y), t = T[c.t]; if (d < R) put(t, d < near ? 0 : 1, this.base[c.t], c, .1); else if (d < 650 && l < 1500) box(l++, t, c, .1); } this.lbase = l; }
+    const n = this.base.map(b => [...b]); let l = this.lbase; for (const c of [...this.cars, ...this.left]) { const t = T[c.t], d = Math.hypot(c.x - P.x, c.y - P.y); if (d < R * 1.35) put(t, d < near ? 0 : 1, n[c.t], c, c.z); else box(l++, t, c, c.z); }
+    T.forEach((t, i) => t.ims.forEach((im, k) => { im.count = n[i][k]; im.instanceMatrix.needsUpdate = true; if (t.f) { im.geometry.attributes.aSp.needsUpdate = true; im.geometry.attributes.aCol.needsUpdate = true; } })); this.low.count = l; this.low.instanceMatrix.needsUpdate = true; this.low.instanceColor.needsUpdate = true;
   }
   // keep the walker out of moving vehicles
   push(x, y, r, z) { for (const c of [...this.cars, ...this.left]) { const dx = x - c.x, dy = y - c.y; if (Math.abs(dx) > 8 || Math.abs(dy) > 8 || Math.abs(c.z - z) > 2) continue; const h = Math.cos(c.a), s = Math.sin(c.a), f = dx * h + dy * s, l = -dx * s + dy * h, L = c.len + r, W = (c.hw || 1) + r; if (Math.abs(f) < L && Math.abs(l) < W) { const pf = L - Math.abs(f), pl = W - Math.abs(l); if (pl < pf) { const d = pl * Math.sign(l || 1); x -= s * d; y += h * d; } else { const d = pf * Math.sign(f || 1); x += h * d; y += s * d; } } } return [x, y]; }
