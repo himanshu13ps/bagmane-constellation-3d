@@ -1,0 +1,49 @@
+# Walk Bagmane Constellation
+
+A walkable 3D model of the Bagmane Constellation tech park in Bengaluru, in the browser. You start under Aquila and can walk to Virgo, Qualcomm (Carina), Taurus 1 to 4, Phoenix and Orion.
+
+**Open it:** https://himanshu13ps.github.io/bagmane-constellation-3d/
+
+![The walker under Aquila](textures/preview.jpg)
+
+| | Computer | Phone |
+|---|---|---|
+| Walk | W A S D or arrow keys | Left thumb |
+| Run | Shift | Push the stick further |
+| Look | Mouse (click the view first) | Drag on the right |
+| First person | V | Eye view button |
+| Map, jump to a building | M | Tap the small map |
+| Dusk or daylight | L | Dusk button |
+
+## Run it on your computer
+
+There is no build step. Serve the folder with any web server and open the address it prints:
+
+    python -m http.server 8000
+
+Opening `index.html` directly as a file will not work, because browsers block module scripts there.
+
+Useful address options: `?q=low` or `?q=high` sets the detail level, `?dusk` starts at dusk.
+
+## How it is put together
+
+- `tools/01_prep_map.py` turns OpenStreetMap data into roads, plots, trees and building outlines.
+- `tools/heroes.py`, `city.py` and `props.py` model the buildings, neighbourhood and vehicles. The same scripts built the Blender scene.
+- `tools/export_web.py` packs the result into `data/`: quantised, gzipped geometry, the lane network, and a distance field used for collision.
+- `src/` is the page itself: [three.js](https://threejs.org), with shaders that recreate the facade materials.
+
+To rebuild `data/` you need Python with `bpy`, `shapely`, `scipy` and `opencv-python`:
+
+    python tools/export_web.py world.json osm.json data
+
+## What is accurate and what is not
+
+Building outlines and roads come from OpenStreetMap. The campus facades were modelled from photographs, and sides with no photographs are estimated. Heights and facades of most neighbouring buildings are guesses. The ground is flat, although the real site slopes.
+
+This is an unofficial fan project, not connected to Bagmane, Amazon, Qualcomm or any other company named here.
+
+## Credits and licences
+
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The files in `data/` are derived from it and are available under the [ODbL](https://opendatacommons.org/licenses/odbl/).
+- Trees, textures and sky: [Poly Haven](https://polyhaven.com), CC0.
+- three.js: MIT. Anek Latin typeface by Ek Type: SIL Open Font License. Both licences are in `vendor/`.

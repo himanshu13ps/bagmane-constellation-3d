@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Walk Bagmane Constellation</title>
+<meta name="description" content="Walk around a 3D model of Bagmane Constellation tech park, Bengaluru, in your browser.">
+<meta property="og:title" content="Walk Bagmane Constellation">
+<meta property="og:description" content="A walkable 3D model of the Bengaluru tech park, built from open map data.">
+<meta property="og:image" content="https://himanshu13ps.github.io/bagmane-constellation-3d/textures/preview.jpg">
+<meta name="theme-color" content="#0a5a44">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a5a44'/%3E%3Cpath d='M6 26V12l7-3v17zm9 0V6l11 4v16z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/style.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body class="intro">
+<canvas id="view" tabindex="0" aria-label="3D view of the tech park"></canvas>
+
+<main id="start" class="sign">
+  <h1>Bagmane Constellation</h1>
+  <p>Walk the tech park, starting under Aquila.</p>
+  <button id="go" disabled><span id="bar"></span><b id="goText">Loading the campus</b></button>
+  <dl class="keys desk"><dt>W A S D</dt><dd>Walk</dd><dt>Mouse</dt><dd>Look around</dd><dt>Shift</dt><dd>Run</dd><dt>V</dt><dd>Change view</dd><dt>M</dt><dd>Open map</dd></dl>
+  <dl class="keys touch"><dt>Left thumb</dt><dd>Walk, push further to run</dd><dt>Right thumb</dt><dd>Look around</dd></dl>
+  <small>An unofficial fan project. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Trees, textures and sky from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>.</small>
+</main>
+
+<div id="hud" hidden>
+  <div id="here" class="sign small" role="status"><b id="hereName"></b><span id="hereNote"></span></div>
+  <nav id="tools" class="sign small" aria-label="View options">
+    <button id="bLight" aria-pressed="false">Dusk</button>
+    <button id="bView" aria-pressed="false">Eye view</button>
+  </nav>
+  <button id="mini" aria-label="Open map"><canvas id="miniC" width="264" height="264"></canvas></button>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <p id="tip" hidden></p>
+</div>
+
+<dialog id="map" class="sign">
+  <header><h2>Where to?</h2><button id="mapX" aria-label="Close map">Close</button></header>
+  <div class="mapwrap"><canvas id="mapC" width="1000" height="1000"></canvas><div id="pins"></div></div>
+</dialog>
+
+<div id="fail" class="sign" hidden><h2>This page needs WebGL 2</h2><p id="failText">Turn on hardware acceleration in your browser settings, or open the page in a current version of Chrome, Edge, Safari or Firefox.</p></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
