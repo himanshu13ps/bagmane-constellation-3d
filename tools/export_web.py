@@ -147,7 +147,7 @@ for k,gm in LAY.items():
             if len(set(f))==3:F+=f
     v=np.array(V,np.int32);ground.append(dict(k=k,z=Z[k],v=core.arr(np.diff(v,axis=0,prepend=0).T.astype(np.int32)),i=core.arr(np.diff(np.array(F,np.int64),prepend=0).astype(np.int32)),n=len(V)));print(k,len(V),len(F)//3)
 M=lib.MB("Kerbs")
-for k in("walk","median"):
+for k in("walk","median","plaza","foot"):              # every raised layer needs an edge face, or you see under it
     for p in polys(LAY[k]):
         for r in [p.exterior]+list(p.interiors):
             c=list(r.coords)
