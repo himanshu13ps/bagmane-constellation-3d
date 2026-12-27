@@ -1,10 +1,10 @@
-# Walk Bagmane Constellation
+# Out of Office
 
-A small open world set in the Bagmane Constellation tech park in Bengaluru, in the browser. You start under Aquila and can walk, or drive any vehicle you find, to Virgo, Qualcomm (Carina), Taurus 1 to 4, Phoenix, Orion and out along the Outer Ring Road. There is no violence: people step aside, vehicles never break, and a failed errand can always be tried again.
+**Walk. Drive. Explore.** A small open world set in a tech park in Bengaluru, in the browser. You start under Banyan, the glass offices on slanted columns, and can walk, or drive any vehicle you find, around the campus and out along the Outer Ring Road. There is no violence: people step aside, vehicles never break, and a failed errand can always be tried again.
 
 **Open it:** https://himanshu13ps.github.io/bagmane-constellation-3d/
 
-![The walker under Aquila](textures/preview.jpg)
+![Cover: an orange electric SUV in front of offices on slanted columns at sunset](textures/share.jpg)
 
 | | Computer | Phone |
 |---|---|---|
@@ -44,6 +44,7 @@ Useful address options: `?q=low` or `?q=high` sets the detail level, `?dusk` sta
 ## How it is put together
 
 - `tools/vehicles.py`, `tools/people.py` and `tools/motion.py` turn the downloaded models and motion capture into the small files in `data/v/` and `data/motion.bin`.
+- `tools/debadge.py` takes makers' logos and lettering off the vehicles, and `tools/stamp.py` gives each release its own version.
 - `tools/01_prep_map.py` turns OpenStreetMap data into roads, plots, trees and building outlines.
 - `tools/heroes.py`, `city.py` and `props.py` model the buildings, neighbourhood and vehicles. The same scripts built the Blender scene.
 - `tools/export_web.py` packs the result into `data/`: quantised, gzipped geometry, the lane network, and a distance field used for collision.
@@ -58,7 +59,7 @@ To rebuild `data/` you need Python with `bpy`, `shapely`, `scipy` and `opencv-py
 
 Building outlines and roads come from OpenStreetMap. The campus facades were modelled from photographs, and sides with no photographs are estimated. Heights and facades of most neighbouring buildings are guesses. The ground is flat, although the real site slopes.
 
-This is an unofficial fan project, not connected to Bagmane, Amazon, Qualcomm or any other company named here.
+This is an unofficial fan project. The layout is based on a real tech park, but the building names and signs are made up, and it is not connected to any developer, employer or vehicle maker.
 
 ## Credits and licences
 

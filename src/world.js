@@ -4,7 +4,7 @@ import { U, cladding, glass, ground, patch } from './shaders.js';
 
 const T = { int8: Int8Array, uint8: Uint8Array, int16: Int16Array, int32: Int32Array, float32: Float32Array };
 export async function load(url, onBytes) {
-  const res = await fetch(url); if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const res = await fetch(url + new URL(import.meta.url).search); if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const parts = []; const rd = res.body.getReader(); let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes && onBytes(value.length); }
   let buf = await new Blob(parts).arrayBuffer(); const h = new Uint8Array(buf, 0, 2);

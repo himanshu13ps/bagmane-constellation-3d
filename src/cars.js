@@ -1,12 +1,12 @@
-// The vehicle fleet: seven downloaded models and our own BE 6, in three detail levels. Credits are in data/CREDITS.md.
+// The vehicle fleet: seven downloaded models and our own electric SUV, in three detail levels. Credits are in data/CREDITS.md.
 import * as THREE from 'three';
 import { patch } from './shaders.js';
 import { bin } from './person.js';
 const rgb = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, W = '#e9ebec', S = '#b9bdc0', G = '#5b6065', B = '#15171a';
 export const FLEET = {
-  tata_nano: { label: 'Tata Nano', paint: [W, S, '#c9471f', '#d9b32a', '#7d1218', '#2c5c9e'] }, honda_city: { label: 'Honda City', paint: [W, W, S, G, B, '#5c1a1f', '#8a7a66'] }, tata_punch: { label: 'Tata Punch', paint: [W, W, '#3d5a48', '#1f4f8c', G, '#a33a1f', B] },
-  innova: { label: 'Toyota Innova', paint: [W, W, W, S, '#a59c8c', G] }, city_bus: { label: 'city bus', paint: ['#1d5fa8', '#1d5fa8', '#d8dde0', '#2e7a4d'] }, vespa: { label: 'Vespa', paint: ['#a01c1c', '#d9d2bd', '#3f8f8c', '#2b2e33', '#d8a92b', '#6f8fb0'] }, auto: { label: 'auto', paint: ['#ffffff'] },
-  be6: { label: 'Mahindra BE 6', paint: ['#e75c28', '#e75c28', W, B, '#e75c28', '#2f4238', '#8f1a1c'] }
+  tata_nano: { label: 'tiny hatchback', paint: [W, S, '#c9471f', '#d9b32a', '#7d1218', '#2c5c9e'] }, honda_city: { label: 'sedan', paint: [W, W, S, G, B, '#5c1a1f', '#8a7a66'] }, tata_punch: { label: 'compact SUV', paint: [W, W, '#3d5a48', '#1f4f8c', G, '#a33a1f', B] },
+  innova: { label: 'family MPV', paint: [W, W, W, S, '#a59c8c', G] }, city_bus: { label: 'city bus', paint: ['#1d5fa8', '#1d5fa8', '#d8dde0', '#2e7a4d'] }, vespa: { label: 'scooter', paint: ['#a01c1c', '#d9d2bd', '#3f8f8c', '#2b2e33', '#d8a92b', '#6f8fb0'] }, auto: { label: 'auto', paint: ['#ffffff'] },
+  be6: { label: 'electric SUV', paint: ['#e75c28', '#e75c28', W, B, '#e75c28', '#2f4238', '#8f1a1c'] }
 };
 for (const f of Object.values(FLEET)) f.paint = f.paint.map(rgb);
 const VERT = `attribute vec4 aM,aSp,aCol;attribute vec3 aC;uniform vec4 uWh[4];varying vec4 vM,vCol;varying vec3 vBase;

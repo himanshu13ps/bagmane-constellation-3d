@@ -7,7 +7,7 @@ const SHIRT = ['#d9dee3', '#7fa3c7', '#2f4a6d', '#b5473c', '#e3b04b', '#3f7a5c',
 export const NAMES_ = { m: ['Arjun', 'Karthik', 'Rahul', 'Vikram', 'Imran', 'Ananth', 'Joseph', 'Naveen', 'Sanjay', 'Rohit', 'Faisal', 'Manoj'], f: ['Priya', 'Meera', 'Divya', 'Sneha', 'Lakshmi', 'Fatima', 'Kavya', 'Ritu', 'Deepa'] };
 const LINES = {
   any: ['The lift is on a tea break again.', 'Is this meeting an email? It is now.', 'I parked on B2. Or B3. Pray for me.', 'The Wi-Fi works best next to the plants.', 'I came for one coffee. That was at ten.', 'My build is running, so I am walking.', 'Have you seen an ID card? Asking for everyone.', 'Filter coffee first, stand-up second.', 'They say the metro will be quick. The metro says so too.', 'I took the stairs once. Never again.', 'Lunch at twelve thirty, before the queue finds us.'],
-  rain: ['And my umbrella is safe and dry at home.', 'Bengaluru weather. Four seasons before lunch.', 'The Ring Road will be a river. Work from here?'], night: ['One last deploy, they said.', 'The campus is lovely when the inbox sleeps.', 'If the cab says two minutes, start walking.'], gold: ['Look at that light on Aquila.', 'Best hour of the day for a walk.']
+  rain: ['And my umbrella is safe and dry at home.', 'Bengaluru weather. Four seasons before lunch.', 'The Ring Road will be a river. Work from here?'], night: ['One last deploy, they said.', 'The campus is lovely when the inbox sleeps.', 'If the cab says two minutes, start walking.'], gold: ['Look at that light on Banyan.', 'Best hour of the day for a walk.']
 };
 const pick = a => a[Math.random() * a.length | 0], rgb = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 function bake(body, M) {       // every frame of every clip, skinned once on the processor

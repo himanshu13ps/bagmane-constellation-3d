@@ -45,7 +45,7 @@ def taurus3(C,F):
     for w in walls(P):
         k=5 if w.L>30 else 5
         for i in range(k):x,y=w.xy(w.L*i/k);M.abox(x,y,0,1.7,1.7,z0-.8,"beige_stone",math.atan2(w.t[1],w.t[0]))
-    w=[w for w in walls([(40,3),(77,-3),(84,41),(47,48)]) if w.n[0]<-.8][0];text(C,"BAGMANE",w,w.L*.30,z1+2.6,2.6,-1.2,"sign_black","CENTER",12,M);text(C,"TAURUS 3",w,w.L*.30,z1+1.2,1.0,-1.2,"sign_black","CENTER")
+    w=[w for w in walls([(40,3),(77,-3),(84,41),(47,48)]) if w.n[0]<-.8][0];text(C,"RAIN TREE",w,w.L*.30,z1+2.6,2.6,-1.2,"sign_black","CENTER",12,M);text(C,"TAURUS 3",w,w.L*.30,z1+1.2,1.0,-1.2,"sign_black","CENTER")
     M.build(C)
 # ------------------------------------------------------------------ TAURUS 1
 def taurus1(C,F):
@@ -134,7 +134,7 @@ def taurus4(C,F):
     roof(M,P,H,1.3,"tan_panel",math.atan2(-24,53),solar=2)
     for x,y,a,l,t in((207,8,-.41,24,15),(186,-88,-.20,20,17)):
         M.abox(x,y,H,l,t,4.6,"bronze_dark",a);[M.abox(x,y,H+.4+q*.5,l+.3,t+.3,.16,"metal_grey",a) for q in range(8)]
-    w=[w for w in walls(P) if w.L>40 and w.n[0]<-.5][0];text(C,"TAURUS 4",w,w.L*.5,H+1.7,2.0,-1,"alu_white","CENTER",10,M)
+    w=[w for w in walls(P) if w.L>40 and w.n[0]<-.5][0];text(C,"JACARANDA",w,w.L*.5,H+1.7,2.0,-1,"alu_white","CENTER",10,M)
     M.build(C)
 # ------------------------------------------------------------------ VIRGO
 def virgo(C,F):
@@ -187,7 +187,7 @@ def virgo(C,F):
         for ph in(0,2.4,4.2):
             for i in range(48):
                 f=lambda k:(x+(r+.12)*math.cos(ph+k*.06),y+(r+.12)*math.sin(ph+k*.06),1.2+(h-2)*k/48);M.cyl(f(i),f(i+1),.16,"alu_white",6)
-    w=[w for w in walls(b2) if S(w)][0];text(C,"BAGMANE",w,w.L*.5,46.6,2.6,-1,"sign_black","CENTER",13,M)
+    w=[w for w in walls(b2) if S(w)][0];text(C,"GULMOHAR",w,w.L*.5,46.6,2.6,-1,"sign_black","CENTER",13,M)
     M.build(C)
 # ------------------------------------------------------------------ AQUILA
 def aquila(C,F):
@@ -288,7 +288,7 @@ def carina(C,F):
     for w in walls(K):curtain(M,w,0,w.L,6,34,8,0,1.6,"glass_blue",sph=.15)
     M.prism(K,0,6,"terracotta_tile");M.prism(K,33.9,34.2,None,"roof")
     w=[w for w in walls(F["carinaW"]) if w.L>40 and w.n[1]<-.7]
-    if w:text(C,"Qualcomm",w[0],w[0].L*.42+6.5,H-4.5,2.3,1.5,"sign_blue","CENTER")
+    if w:text(C,"TWIN PALMS",w[0],w[0].L*.42+6.5,H-4.5,2.3,1.5,"sign_blue","CENTER")
     M.build(C)
 # ------------------------------------------------------------------ neighbours: Phoenix, Orion
 def phoenix(C,F):
