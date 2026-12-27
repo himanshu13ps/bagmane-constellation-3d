@@ -9,7 +9,7 @@ A small open world set in the Bagmane Constellation tech park in Bengaluru, in t
 | | Computer | Phone |
 |---|---|---|
 | Walk | W A S D or arrow keys | Left thumb |
-| Run | Shift | Push the stick further |
+| Sprint | Hold Shift, or double-tap W | Push the stick further |
 | Look | Mouse (click the view first) | Drag on the right |
 | First person | V | Eye view button |
 | Map, jump to a building | M | Tap the small map |
