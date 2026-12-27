@@ -7,7 +7,8 @@ import { instanced, loadCar } from './cars.js';
 export const SPEC = {  // seat: hip point forwards, up and to the right, then body scale; eye: where a driver looks from
   0: { name: 'hatchback', acc: 4.6, top: 27, wb: 2.27, grip: 8, cam: 5.8, seat: [.02, .60, .34, .96], eye: [.12, 1.22, .34] }, 1: { name: 'sedan', acc: 6.2, top: 34, wb: 2.63, grip: 7.5, cam: 6.8, eye: [1.0, 1.16, 0] }, 2: { name: 'SUV', acc: 5.6, top: 30, wb: 2.45, grip: 7, cam: 6.6, seat: [-.05, .66, .36, .96], eye: [.12, 1.26, .36] },
   3: { name: 'auto', acc: 3.8, top: 15.5, wb: 1.9, grip: 9, cam: 5.2, seat: [.28, .64, 0, .82], eye: [.45, 1.3, 0] }, 4: { name: 'bus', acc: 2.4, top: 19, wb: 6.6, grip: 8, cam: 12.5, seat: [4.1, 1.15, .72, .95], eye: [4.3, 1.9, .72] }, 5: { name: 'MPV', acc: 4.8, top: 29, wb: 2.77, grip: 6.5, cam: 7.4, seat: [.25, .66, .38, .96], eye: [.42, 1.32, .38] },
-  6: { name: 'scooter', acc: 5.2, top: 18, wb: 1.29, grip: 9.5, cam: 4.4, seat: [-.12, .80, 0, .95], eye: [.05, 1.5, 0] }
+  6: { name: 'scooter', acc: 5.2, top: 18, wb: 1.29, grip: 9.5, cam: 4.4, seat: [-.12, .80, 0, .95], eye: [.05, 1.5, 0] },
+  7: { name: 'electric SUV', acc: 7.4, top: 38, wb: 2.775, grip: 8.5, cam: 6.9, seat: [-.17, .62, .38, .95], eye: [-.14, 1.22, .38] }
 };
 // axle positions, wheel radius, half track and half tyre width, from the vehicle builder in tools/props.py
 const AXLES = { 0: [[-1.18, 1.2], .32, .78, .1], 1: [[-1.33, 1.38], .32, .80, .1], 2: [[-1.28, 1.32], .37, .82, .1], 3: [[-.72, 1.05], .21, .52, .065], 4: [[-3.6, 3.7], .5, 1.08, .15], 5: [[-1.6, 1.75], .37, .87, .1], 6: [[-.6, .62], .25, 0, .05] };

@@ -14,6 +14,8 @@ V={"tata_nano":dict(kind=0,front="-x",mirror=1,len=3.10,tyre="pneu",paint=["carp
 "city_bus":dict(kind=4,front="-y",len=10.6,mirror=1,tyre="Rubber",paint=["BusPaint"],drop="Shadow",tris=(9000,5200,2000)),
 "vespa":dict(kind=6,front="-y",len=1.80,tyre="lambert2",paint=["blinn4"],tris=(13000,3200,0))}
 V["auto"]=dict(kind=3,front="+y",len=2.63,paint=[],tris=(6400,1700,0),map=1,wheels=[[1.06,.205,.195,0,.06],[-.66,.205,.195,.5,.06],[-.66,.205,.195,-.5,.06]])
+# our own model: wheels are separate objects, colours come from a small palette, and the web mesh is light enough to use unslimmed
+V["be6"]=dict(kind=7,front="-y",len=4.361,paint=["Paint"],drop="ContactShadow",palette=1,file="BE6_Sporteq_web.glb",wheelobj="Wheel_",wheels=[[1.3875,.3725,.3725,y,.124] for y in(.817,-.817)]+[[-1.3875,.3725,.3725,y,.124] for y in(.817,-.817)],tris=(30000,20000,30000),far=((5200,2200,.07),(1300,320,.20)))
 try:V.update(json.load(open(os.path.join(SRC,"extra.json"))))
 except FileNotFoundError:pass
 KIND=dict(plain=0,paint=1,glass=2,head=3,tail=4)
@@ -22,6 +24,9 @@ def rule(car,m,cen,L):
     if n in V[car]["paint"]:return "paint",[1,1,1],.28,.1
     low=n.lower()
     if re.search("glass|window|lambert5",low) and not re.search("taill|drl|fog|light|red_|archit",low):return "glass",[.012,.016,.02],.04,0
+    if car=="be6":
+        if n=="Lights_Front":return "head",[.93,.94,.95],.12,0
+        if n=="Lights_Rear":return "tail",[.55,.008,.005],.15,0
     if car=="tata_nano":
         if n in("chrome_red","red_glass"):return "tail",[.35,.006,.006],.12,0
         if n=="chrome_orage":return "plain",[.6,.12,.01],.2,0
@@ -97,19 +102,29 @@ def export(o,car,mats,par,tex):
         k,c,r,mt=par[t.material_index];c=list(c)
         if t.material_index in tex and uv and k in("plain",):
             im=tex[t.material_index];u=[uv[l].uv for l in t.loops];x=sum(a.x for a in u)/3%1;y=sum(a.y for a in u)/3%1;q=im[min(im.shape[0]-1,int((1-y)*im.shape[0])),min(im.shape[1]-1,int(x*im.shape[1]))]/255.;c=[max(.004,(v**2.2)*w) for v,w in zip(q[2::-1],c)]
+            if t.material_index in rm:q=rm[t.material_index][min(im.shape[0]-1,int((1-y)*im.shape[0])),min(im.shape[1]-1,int(x*im.shape[1]))]/255.;r,mt=max(.06,q[1]),q[0]*.9
         for l in t.loops:
             v=me.vertices[me.loops[l].vertex_index].co;n=cn[l].vector;R.append((round(v.x*2000),round(v.y*2000),round(v.z*2000),round(n.x*126),round(n.y*126),round(n.z*126),*[round(min(1,max(0,x))**.4545*255) for x in c],round(r*255),round(mt*255),KIND[k],*((round(uv[l].uv.x%1*65535),round((1-uv[l].uv.y%1)*65535)) if V[car].get("map") else())))
     return np.array(R,dtype=np.int32).reshape(-1,14 if V[car].get("map") else 12)
-o_glass=[]
+o_glass=[];rm={}
+def read(f):
+    b=open(f,"rb").read()
+    if b[:4]!=b"glTF":return json.loads(b)
+    n=struct.unpack("<I",b[12:16])[0];J=json.loads(b[20:20+n]);J["bin"]=b[28+n:];return J
+def image(d,J,t):
+    im=J["images"][J["textures"][t]["source"]]
+    if "uri" in im:return cv2.imread(os.path.join(d,im["uri"]))
+    v=J["bufferViews"][im["bufferView"]];a=v.get("byteOffset",0);return cv2.imdecode(np.frombuffer(J["bin"][a:a+v["byteLength"]],np.uint8),1)
 def build(car):
     global o_glass
-    s=V[car];d=os.path.join(SRC,car);bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.gltf(filepath=os.path.join(d,"scene.gltf"));J=json.load(open(os.path.join(d,"scene.gltf")));JM={m["name"]:m for m in J["materials"]}
+    s=V[car];d=os.path.join(SRC,car);bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.gltf(filepath=os.path.join(d,s.get("file","scene.gltf")));J=read(os.path.join(d,s.get("file","scene.gltf")));JM={m["name"]:m for m in J["materials"]}
     O=[o for o in bpy.data.objects if o.type=="MESH" and not(s.get("drop") and any(m and re.search(s["drop"],m.name) for m in o.data.materials))];X={"-x":Matrix.Rotation(math.pi,4,"Z"),"+x":Matrix(),"+y":Matrix.Rotation(-math.pi/2,4,"Z"),"-y":Matrix.Rotation(math.pi/2,4,"Z")}[s["front"]]
     b=bmesh.new();uvl=b.loops.layers.uv.new("UVMap");names=[];mi={}
     for o in O:
         me=o.data;M=X@o.matrix_world;vs=[b.verts.new(M@v.co) for v in me.vertices];uv=me.uv_layers[0].data if me.uv_layers else None;flip=M.determinant()<0
         for p in me.polygons:
             n=me.materials[p.material_index].name if me.materials and me.materials[p.material_index] else "none"
+            if s.get("wheelobj") and o.name.startswith(s["wheelobj"]):n+="@w"
             if n not in mi:mi[n]=len(names);names.append(n)
             vi=list(p.vertices);li=list(p.loop_indices)
             if flip:vi.reverse();li.reverse()
@@ -138,7 +153,7 @@ def build(car):
     fc={};
     for p in me.polygons:a=fc.setdefault(p.material_index,[0,0]);a[0]+=p.center.x*p.area;a[1]+=p.area
     # lamps of one material can sit at both ends, so split them by position
-    par=[];tex={};L=s["len"]
+    par=[];tex={};rm.clear();L=s["len"]
     split={}
     if s.get("map"):          # one painted texture: windows are the see-through part of it
         im=cv2.imread(os.path.join(d,J["images"][0]["uri"]),-1);cv2.imwrite(os.path.join(OUT,"..","..","textures",f"v_{car}.webp"),im[:,:,:3],[cv2.IMWRITE_WEBP_QUALITY,86]);al=im[:,:,3];U0=me.uv_layers[0].data;names.append("Glass");me.materials.append(bpy.data.materials.new("Glass"))
@@ -147,30 +162,35 @@ def build(car):
             cu=[sum(U0[l].uv[i]%1 for l in p.loop_indices)/len(p.loop_indices) for i in(0,1)]
             if np.mean(q)<243 or al[min(1023,int((1-cu[1])*1023)),int(cu[0]*1023)]<200:p.material_index=len(names)-1
     for i,n in enumerate(names):
-        m=JM.get(n) or JM.get(re.sub(r"\.\d{3}$","",n)) or {"name":n};f=rule(car,m,L*.4,L);r=rule(car,m,-L*.4,L);par.append(f)
+        n=n.replace("@w","");m=JM.get(n) or JM.get(re.sub(r"\.\d{3}$","",n)) or {"name":n};f=rule(car,m,L*.4,L);r=rule(car,m,-L*.4,L);par.append(f)
         if f!=r:split[i]=len(names)+len(split);
         t=m.get("pbrMetallicRoughness",{}).get("baseColorTexture")
-        if t and not s.get("map"):im=cv2.imread(os.path.join(d,J["images"][J["textures"][t["index"]]["source"]]["uri"]));tex[i]=cv2.resize(im,(96,96),interpolation=cv2.INTER_AREA)
+        if t and s.get("palette"):tex[i]=image(d,J,t["index"]);rm[i]=image(d,J,m["pbrMetallicRoughness"]["metallicRoughnessTexture"]["index"])
+        elif t and not s.get("map"):im=cv2.imread(os.path.join(d,J["images"][J["textures"][t["index"]]["source"]]["uri"]));tex[i]=cv2.resize(im,(96,96),interpolation=cv2.INTER_AREA)
     for i,j in split.items():m=JM.get(names[i]) or {"name":names[i]};par.append(rule(car,m,-L*.4,L));me.materials.append(bpy.data.materials.new(names[i]+"_r"));tex.get(i) is not None and tex.__setitem__(j,tex[i])
     for p in me.polygons:
         if p.material_index in split and p.center.x<0:p.material_index=split[p.material_index]
     o_glass=[k[0]=="glass" for k in par]
     def inwheel(p):
+        if s.get("wheelobj"):return p.material_index<len(names) and names[p.material_index].endswith("@w")
         for w in W:
             if abs(p.center.y-w[3])>w[4]+(.02 if s["kind"]==6 else .05):continue
             if all((me.vertices[i].co.x-w[0])**2+(me.vertices[i].co.z-w[1])**2<(w[2]*(1. if s["kind"]==6 else 1.03))**2+1e-6 and abs(me.vertices[i].co.y-w[3])<w[4]+(.02 if s["kind"]==6 else .09) for i in p.vertices):return True
         return False
     wh={p.index for p in me.polygons if inwheel(p)};rest=[p.index for p in me.polygons if p.index not in wh];out={"wheels":W,"kind":s["kind"]};res={}
-    H=max(v.co.z for v in me.vertices);eye=[Vector((x,y,z)) for x in(-.1,.1,.35) for y in(-.36,-.2) for z in(1.05,1.25)] if s["kind"] in(0,1,2,5) else []
+    H=max(v.co.z for v in me.vertices);eye=[Vector((x,y,z)) for x in(-.1,.1,.35) for y in(-.36,-.2) for z in(1.05,1.25)] if s["kind"] in(0,1,2,5,7) else []
     body=dup(base,rest,"body");nt=tri(body)
     if nt>60000:slim(body,60000)
     vis0=set(seen(body,False,eye));vis1=set(seen(body,True,[]));P=body.data.polygons
+    if s.get("palette"):   # keep the neighbours of visible faces too, so thin trim edges stay whole; the close-up model stays complete
+        for _ in range(2):vv={v for i in vis1 for v in P[i].vertices};vis1|={p.index for p in P if any(v in vv for v in p.vertices)}
+        vis0=set(range(len(P)))
     print(car,"faces",tri(base),"wheels",len(wh),"body",nt,"open",len(vis0),"solid",len(vis1),flush=True)
     inner=[i for i in vis0 if i not in vis1];outer=[i for i in vis1]
     wo=dup(base,wh,"wheels");a=bpy.data.objects
     n0,nw,ni=s["tris"];A=slim(dup(body,outer,"o0"),n0);B=slim(dup(body,inner,"i0"),ni) if inner and ni else None;C=slim(dup(base,wh,"w0"),nw)
     res["0"]=[export(q,car,names,par,tex) for q in(A,B,C) if q]
-    for l,(n1,w1,sz) in {"1":(3000,1100,.10),"2":(900,260,.22)}.items():
+    for l,(n1,w1,sz) in dict(zip("12",s.get("far",((3000,1100,.10),(900,260,.22))))).items():
         scale={4:1.1,6:.8,3:.9}.get(s["kind"],1);q=slim(small(dup(body,outer,"o"+l),sz if s["kind"]!=6 else sz/3),int(n1*scale)) if car!="tata_nano" else shell(body,names,l);w=slim(small(dup(base,wh,"w"+l),.03),w1) if car!="tata_nano" else plainwheels(base,W,names,l);res[l]=[export(q,car,names,par,tex),export(w,car,names,par,tex)]
     al=res["0"][0];out["dim"]=[float(np.abs(al[:,0]).max()/2000),float(np.percentile(np.abs(al[:,1]),97)/2000),float(np.percentile(al[:,2],99.5)/2000)]
     return out,res
@@ -209,7 +229,7 @@ def pack(R):
         idx[i]=order[v]
     w=np.empty_like(u);w[order]=u;return w,idx
 def main():
-    only=sys.argv[3:] or [c for c in V if os.path.exists(os.path.join(SRC,c,"scene.gltf"))]
+    only=sys.argv[3:] or [c for c in V if os.path.exists(os.path.join(SRC,c,V[c].get("file","scene.gltf")))]
     for car in only:
         out,res=build(car);lod={}
         for l,parts in res.items():
