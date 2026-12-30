@@ -10,6 +10,7 @@ CLIPS=[("walk","m_walk_neutral","xy",0),("brisk","m_walk_fast_02","xy",0),("run"
 B=["hips","spine","chest","neck","head","clavL","armL","foreL","handL","clavR","armR","foreR","handR","legL","shinL","footL","toeL","legR","shinR","footR","toeR"]
 PAR=[-1,0,1,2,3,2,5,6,7,2,9,10,11,0,13,14,15,0,17,18,19]
 N=["Pelvis","Spine","Spine2","Neck","Head"]+[f"{s} {n}" for s in "LR" for n in("Clavicle","UpperArm","Forearm","Hand")]+[f"{s} {n}" for s in "LR" for n in("Thigh","Calf","Foot","Toe0")]
+LIFT=.095
 AX=np.array([[1,0,0],[0,0,1],[0,-1,0]],float)          # Blender to game: x to the person's left, y up, z ahead
 def imp(f):bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.fbx(filepath=f);return [o for o in bpy.data.objects if o.type=="ARMATURE"][0]
 def mats(arm,pose):
@@ -44,10 +45,19 @@ def person(name,av):
     os.makedirs(f"{OUT}/{name}",exist_ok=True);bpy.ops.export_scene.gltf(filepath=f"{OUT}/{name}/scene.glb",export_animations=False,export_yup=True,export_all_influences=False,export_rest_position_armature=True);return W,P
 def slerp(a,b,t):
     d=(a*b).sum(-1,keepdims=True);b=np.where(d<0,-b,b);d=np.clip(abs(d),0,1);th=np.arccos(d);s=np.sin(th);k=s<1e-4;s=np.where(k,1,s);r=np.where(k,a*(1-t)+b*t,(np.sin((1-t)*th)*a+np.sin(t*th)*b)/s);return r/np.linalg.norm(r,axis=-1,keepdims=True)
+def stand_up(W,P,d):
+    """The recorded sprint is run half squatting. Lift the body by d metres and straighten the knees, with the feet landing where they did."""
+    W=W.copy();P=P.copy();up=np.array([0,d,0]);O=P.copy();P[:13]+=up
+    for a in(13,17):
+        k,f,t=a+1,a+2,a+3;h=O[a]+up;l1=np.linalg.norm(O[k]-O[a]);l2=np.linalg.norm(O[f]-O[k]);w=np.clip((min(O[t,1],O[f,1]-.10)-.02)/.22,0,1);A=O[f]+up*(w*w*(3-2*w));v=A-h;r=np.linalg.norm(v);m=(l1+l2)*.988
+        if r>m:A=h+v*m/r;v=A-h;r=m
+        n=v/r;b=O[k]-O[a];e=O[f]-O[a];e/=np.linalg.norm(e);b=b-e*(b@e);b=b-n*(b@n);b/=np.linalg.norm(b);c=(l1*l1+r*r-l2*l2)/(2*r);K=h+n*c+b*np.sqrt(max(0,l1*l1-c*c))
+        W[a]=between(O[k]-O[a],K-h)@W[a];W[k]=between(O[f]-O[k],A-K)@W[k];P[t]+=A-O[f];P[a],P[k],P[f]=h,K,A
+    return W,P
 def clip(name,f,kind,keep,rest):
     cyc=not keep
     arm=imp(f"{SRC}/Animations/all_animations_max_motextr_{kind}/{f}.max.fbx");a,b=[int(round(x)) for x in bpy.data.actions[0].frame_range];W0,P0=rest;C=fixes(P0);leg=P0[13,1]-P0[15,1];Q=[];H=[];FT=[];GY=[];step=1 if b-a<200 else 2;fr=list(range(a,b+1,step)) if cyc else list(range(a+30,a+31+keep*30))
-    for k in fr:bpy.context.scene.frame_set(k);W,P=mats(arm,1);Q.append([quat(W[i]@W0[i].T@C[i].T) for i in range(21)]);H.append(P[0]);FT.append(P[15]-P[19]);GY.append(min(P[16,1],P[20,1]))
+    for k in fr:bpy.context.scene.frame_set(k);W,P=mats(arm,1);W,P=stand_up(W,P,LIFT) if name=='sprint' else (W,P);Q.append([quat(W[i]@W0[i].T@C[i].T) for i in range(21)]);H.append(P[0]);FT.append(P[15]-P[19]);GY.append(min(P[16,1],P[20,1]))
     Q=np.array(Q);H=np.array(H);dur=(fr[-1]-fr[0])/30;n=(32 if cyc else min(96,int(dur*12)));T=len(fr)-1
     if not cyc:
         L=T//4          # ease the end into the start
