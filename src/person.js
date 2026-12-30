@@ -27,6 +27,8 @@ export class Pose {      // world turn of every bone, plus where the hips are
     for (let b = 0; b < B; b++) { const p = this.M.par[b]; W[b].copy(this.q[b]).multiply(Qc.fromArray(F[b])); if (p < 0) T[b].fromArray(R[b]).add(this.hip); else T[b].set(R[b][0] - R[p][0], R[b][1] - R[p][1], R[b][2] - R[p][2]).applyQuaternion(W[p]).add(T[p]); const m = out[b]; m.makeRotationFromQuaternion(W[b]); V1.fromArray(R[b]).applyQuaternion(W[b]); m.setPosition(T[b].x - V1.x, T[b].y - V1.y, T[b].z - V1.z); } return out;
   }
   sit(steer = 0, wide = .13, hold = 1, fold = .22) { const { M } = this; this.clear(); this.add(M.idle, 0, 1); this.hip.set(0, 0, 0); this.q[0].identity(); this.q[this.id.spine].setFromAxisAngle(V1.set(1, 0, 0), -.10); this.q[this.id.chest].setFromAxisAngle(V1, .02); for (const [s, k] of [['L', 1], ['R', -1]]) { this.aim('leg' + s, k * wide, -.10, 1); this.aim('shin' + s, k * .02, -1, fold); this.q[this.id['foot' + s]].identity(); this.q[this.id['toe' + s]].identity(); this.aim('arm' + s, k * .30, -.78, .62 + k * steer * .16); this.aim('fore' + s, -k * .12, .16 * hold, 1); this.aim('hand' + s, -k * .1, .1, 1); this.q[this.id['clav' + s]].identity(); } this.q[this.id.head].setFromAxisAngle(V1.set(0, 1, 0), steer * .3); }
+  // a sports bike: leaning over the tank, hands on low bars, feet back on the pegs
+  tuck(steer = 0) { this.sit(steer); this.q[this.id.spine].setFromAxisAngle(V1.set(1, 0, 0), .48); this.q[this.id.chest].setFromAxisAngle(V1, .66); for (const [s, k] of [['L', 1], ['R', -1]]) { this.aim('leg' + s, k * .32, -.52, .86); this.aim('shin' + s, k * .06, -.80, -.62); this.aim('arm' + s, k * .34, -.62, .72 + k * steer * .12); this.aim('fore' + s, -k * .02, -.42, .90 + k * steer * .12); this.aim('hand' + s, 0, -.30, 1); this.q[this.id['clav' + s]].setFromAxisAngle(V1.set(1, 0, 0), .5); } this.q[this.id.head].setFromAxisAngle(V1.set(1, 0, 0), .10); }
   carry() { for (const [s, k] of [['L', 1], ['R', -1]]) { this.aim('arm' + s, k * .16, -1, .10); this.aim('fore' + s, -k * .10, -.02, 1); this.aim('hand' + s, -k * .1, .05, 1); } }
   wave(t) { this.aim('armR', -.75, .55, .2); this.aim('foreR', -.25 + Math.sin(t) * .38, 1, .15); this.aim('handR', -.2 + Math.sin(t) * .5, 1, .1); }
 }
@@ -37,6 +39,7 @@ export class Person {
   }
   put() { this.pose.matrices(this.bones.map(b => b.matrix)); for (const b of this.bones) b.matrixWorldNeedsUpdate = true; }
   sit(steer, wide, hold, fold) { this.pose.sit(steer, wide, hold, fold); this.put(); }
+  tuck(steer) { this.pose.tuck(steer); this.put(); }
   animate(dt, v) {
     const { M, pose } = this; this.t += dt; this.v += (v - this.v) * (1 - Math.exp(-dt * 9)); const s = this.v, mv = sm(.08, .9, s), rn = sm(2.3, 4.2, s), stride = (M.walk.stride * (1 - rn) + M.run.stride * rn) * pose.leg * (.80 + .20 * Math.min(1, s / 1.4)); this.amt = mv; this.phase += dt * s / stride * Math.PI * 2; const p = this.phase / (Math.PI * 2);
     pose.clear(); pose.add(M.idle, this.t / M.idle.dur, 1 - mv); pose.add(M.walk, p, mv * (1 - rn)); pose.add(M.run, p, mv * rn); this.carrying += ((this.carry ? 1 : 0) - this.carrying) * Math.min(1, dt * 8 + (dt ? 0 : 1)); if (this.carrying > .5) pose.carry(); this.put();

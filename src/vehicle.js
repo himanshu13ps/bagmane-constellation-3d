@@ -4,11 +4,14 @@ import { solid } from './shaders.js';
 import { solidGeo } from './foliage.js';
 import { instanced, loadCar } from './cars.js';
 // kind: name, power, top speed (m/s), wheelbase, grip, chase distance, driver seat for open vehicles
+export const TWO = k => k === 6 || k === 8;   // two-wheelers
 export const SPEC = {  // seat: hip point forwards, up and to the right, then body scale; eye: where a driver looks from
   0: { name: 'hatchback', acc: 4.6, top: 27, wb: 2.27, grip: 8, cam: 5.8, seat: [.02, .60, .34, .96], eye: [.12, 1.22, .34] }, 1: { name: 'sedan', acc: 6.2, top: 34, wb: 2.63, grip: 7.5, cam: 6.8, eye: [1.0, 1.16, 0] }, 2: { name: 'SUV', acc: 5.6, top: 30, wb: 2.45, grip: 7, cam: 6.6, seat: [-.05, .66, .36, .96], eye: [.12, 1.26, .36] },
   3: { name: 'auto', acc: 3.8, top: 15.5, wb: 1.9, grip: 9, cam: 5.2, seat: [.28, .64, 0, .82], eye: [.45, 1.3, 0] }, 4: { name: 'bus', acc: 2.4, top: 19, wb: 6.6, grip: 8, cam: 12.5, seat: [4.1, 1.15, .72, .95], eye: [4.3, 1.9, .72] }, 5: { name: 'MPV', acc: 4.8, top: 29, wb: 2.77, grip: 6.5, cam: 7.4, seat: [.25, .66, .38, .96], eye: [.42, 1.32, .38] },
   6: { name: 'scooter', acc: 5.2, top: 18, wb: 1.29, grip: 9.5, cam: 4.4, seat: [-.12, .80, 0, .95], eye: [.05, 1.5, 0] },
-  7: { name: 'electric SUV', acc: 7.4, top: 38, wb: 2.775, grip: 8.5, cam: 6.9, seat: [-.17, .62, .38, .95], eye: [-.14, 1.22, .38] }
+  7: { name: 'electric SUV', acc: 7.4, top: 38, wb: 2.775, grip: 8.5, cam: 6.9, seat: [-.17, .62, .38, .95], eye: [-.14, 1.22, .38] },
+  8: { name: 'super bike', acc: 10.5, top: 47, wb: 1.47, grip: 9.5, cam: 4.7, seat: [-.27, .90, 0, .95], eye: [.12, 1.36, 0] }, 9: { name: 'sports coupe', acc: 9.2, top: 50, wb: 2.66, grip: 9, cam: 6.6, seat: [-.20, .44, .36, .92], eye: [-.12, 1.04, .36] },
+  10: { name: 'desert buggy', acc: 7.4, top: 33, wb: 2.70, grip: 7.5, cam: 6.6, seat: [-.12, .68, -.27, .94], eye: [-.02, 1.30, -.27], off: .92, offgrip: .9 }   // off: share of its speed it keeps on grass and earth
 };
 // axle positions, wheel radius, half track and half tyre width, from the vehicle builder in tools/props.py
 const AXLES = { 0: [[-1.18, 1.2], .32, .78, .1], 1: [[-1.33, 1.38], .32, .80, .1], 2: [[-1.28, 1.32], .37, .82, .1], 3: [[-.72, 1.05], .21, .52, .065], 4: [[-3.6, 3.7], .5, 1.08, .15], 5: [[-1.6, 1.75], .37, .87, .1], 6: [[-.6, .62], .25, 0, .05] };
@@ -44,23 +47,23 @@ export class Drive {
   }
   mount(c) { const m = this.model(c.t), k = this.t.types[c.t].m.kind; this.c = { ...c, vx: Math.cos(c.a) * c.v, vy: Math.sin(c.a) * c.v, len: m.half, hw: m.hw, kind: k, s: SPEC[k], m, steer: 0, roll: 0, pit: 0, spin: 0, shake: 0, thr: 0, slip: 0, hit: 0, still: 0 }; this.scene.add(m.root); this.pose(0); return this.c; }
   leave() {
-    const c = this.c; this.scene.remove(c.m.root); const o = { x: c.x, y: c.y, z: c.z, a: c.a, t: c.t, col: c.col, dist: c.dist % 62.83, st: c.steer * .4, len: c.len, hw: c.hw, v: 0, age: 0 }; this.t.left.push(o); this.c = null;
+    const c = this.c; this.scene.remove(c.m.root); const o = { x: c.x, y: c.y, z: c.z, a: c.a, t: c.t, col: c.col, dist: c.dist % 62.83, st: c.steer * .4, len: c.len, hw: c.hw, v: 0, age: 0, keep: c.kind === 8 || c.kind === 10 }; this.t.left.push(o); this.c = null;
     for (const [f, s] of [[.1, 1], [.1, -1], [-1, 0], [1, 0]]) for (const e of [.55, .9, 1.3]) { const l = s * (c.hw + e), q = f * (s ? 1 : c.len + e), x = c.x + Math.cos(c.a) * q - Math.sin(c.a) * l, y = c.y + Math.sin(c.a) * q + Math.cos(c.a) * l; if (this.w.dist(x, y) > .4 || c.z > .7) return [x, y, o]; } return [c.x, c.y, o];
   }
   // thr -1..1, st -1..1 (left is +), hand brake
   update(dt, thr, st, hand, people) {
     const c = this.c, s = c.s, T = this.t, W = this.w; c.hit = 0; c.thr = thr; const N = Math.max(1, Math.ceil(Math.hypot(c.vx, c.vy) * dt / .22)), h = dt / N;
     for (let n = 0; n < N; n++) {
-      const ca = Math.cos(c.a), sa = Math.sin(c.a); let v = c.vx * ca + c.vy * sa, l = -c.vx * sa + c.vy * ca; const sf = W.surfaceAt(c.x, c.y), dk = c.z > .3 && W.deck(c.x, c.y, c.z), soft = !dk && Math.abs(c.x) < 512 && Math.abs(c.y) < 512 && (sf < 4 || sf === 12), top = s.top * (soft ? .38 : 1);
+      const ca = Math.cos(c.a), sa = Math.sin(c.a); let v = c.vx * ca + c.vy * sa, l = -c.vx * sa + c.vy * ca; const sf = W.surfaceAt(c.x, c.y), dk = c.z > .3 && W.deck(c.x, c.y, c.z), soft = !dk && Math.abs(c.x) < 512 && Math.abs(c.y) < 512 && (sf < 4 || sf === 12), top = s.top * (soft ? s.off || .38 : 1);
       if (thr > 0) v += (v < 0 ? 13 : s.acc * Math.max(0, 1 - v / top)) * thr * h; else if (thr < 0) v += (v > .3 ? 12 : s.acc * .7 * Math.max(0, 1 + v / 6)) * thr * h; if (!thr) v -= Math.sign(v) * Math.min(Math.abs(v), 1.5 * h); if (v > top) v -= (v - top) * 1.6 * h; if (hand) v -= Math.sign(v) * Math.min(Math.abs(v), 6.5 * h);
       c.steer += (st - c.steer) * (1 - Math.exp(-h * (Math.abs(st) > Math.abs(c.steer) ? 5 : 9))); const mx = .60 / (1 + Math.abs(v) * .085); let yaw = v / s.wb * Math.tan(c.steer * mx); if (hand && Math.abs(v) > 4) yaw *= 1.55; yaw = Math.max(-2.4, Math.min(2.4, yaw)); c.a += yaw * h;
-      const g = (hand ? 1.5 : s.grip) * (soft ? .6 : 1); l *= Math.exp(-g * h); c.slip = Math.abs(l); const cb = Math.cos(c.a), sb = Math.sin(c.a); // momentum carries on while the nose turns
+      const g = (hand ? 1.5 : s.grip) * (soft ? s.offgrip || .6 : 1); l *= Math.exp(-g * h); c.slip = Math.abs(l); const cb = Math.cos(c.a), sb = Math.sin(c.a); // momentum carries on while the nose turns
       const ox = v * ca - l * sa, oy = v * sa + l * ca, vf = ox * cb + oy * sb, vl = -ox * sb + oy * cb; c.vx = vf * cb - vl * sb; c.vy = vf * sb + vl * cb; c.x += c.vx * h; c.y += c.vy * h; c.yaw = yaw;
       this.walls(dk);
     }
     for (const o of [...T.cars, ...T.left]) this.bump(o);
     const dk = W.deck(c.x, c.y, c.z), z = dk ? dk[0] : W.height(c.x, c.y), oz = c.z; c.z += (z - c.z) * Math.min(1, dt * 12); const ca = Math.cos(c.a), sa = Math.sin(c.a); c.v = c.vx * ca + c.vy * sa; if (Math.abs(z - oz) > .06 && Math.abs(c.v) > 3 && !dk) c.shake = Math.min(1, c.shake + .25);
-    c.dist = (c.dist || 0) + c.v * dt; c.roll += ((c.yaw || 0) * c.v * .011 * (c.kind === 6 ? -3.6 : 1) - c.roll) * Math.min(1, dt * 7); const acc = (c.v - (c.pv ?? c.v)) / Math.max(dt, .001); c.pv = c.v; c.pit += (Math.max(-.05, Math.min(.05, acc * .0045)) + (dk ? Math.atan2(z - oz, Math.max(.05, Math.abs(c.v) * dt)) * Math.sign(c.v) * .5 : 0) - c.pit) * Math.min(1, dt * 6); c.shake *= Math.exp(-dt * 7); this.pose(dt);
+    c.dist = (c.dist || 0) + c.v * dt; c.roll += (Math.max(-.8, Math.min(.8, (c.yaw || 0) * c.v * .011 * (TWO(c.kind) ? -3.6 : 1))) - c.roll) * Math.min(1, dt * 7); const acc = (c.v - (c.pv ?? c.v)) / Math.max(dt, .001); c.pv = c.v; c.pit += (Math.max(-.05, Math.min(.05, acc * .0045)) + (dk ? Math.atan2(z - oz, Math.max(.05, Math.abs(c.v) * dt)) * Math.sign(c.v) * .5 : 0) - c.pit) * Math.min(1, dt * 6); c.shake *= Math.exp(-dt * 7); this.pose(dt);
     c.still = Math.abs(c.v) < .5 ? c.still + dt : 0; return c;
   }
   walls(dk) {
@@ -74,5 +77,5 @@ export class Drive {
     const c = this.c; if (Math.abs(o.x - c.x) > 13 || Math.abs(o.y - c.y) > 13 || Math.abs((o.z || .1) - c.z) > 2) return; const ow = o.hw || 1, K = (q, w) => { const n = Math.max(1, Math.ceil(q.len / w)), R = []; for (let i = 0; i < n; i++) { const f = n > 1 ? (q.len - w) * (i / (n - 1) * 2 - 1) : 0; R.push([q.x + Math.cos(q.a) * f, q.y + Math.sin(q.a) * f]); } return R; };
     for (const a of K(c, c.hw)) for (const b of K(o, ow)) { const dx = a[0] - b[0], dy = a[1] - b[1], d = Math.hypot(dx, dy) || .01, m = c.hw + ow; if (d >= m) continue; const nx = dx / d, ny = dy / d; c.x += nx * (m - d); c.y += ny * (m - d); if (o.wait !== undefined) { o.stun = 1.6; o.v *= .3; } this.stop(nx, ny, 0); }
   }
-  pose(dt) { const c = this.c, m = c.m, j = c.shake * .02; if (m.fleet) { const A = m.im.geometry.attributes, q = this.t.colour(this.t.types[c.t], c), lean = c.kind === 6; m.root.rotation.order = 'YXZ'; m.root.position.set(c.x, c.z + (Math.random() - .5) * j, -c.y); m.root.rotation.set(lean ? c.roll : 0, c.a, 0); A.aSp.setXYZW(0, (c.dist || 0) % 62.83, c.steer * .5, lean ? 0 : c.roll, c.pit); A.aCol.setXYZW(0, q[0], q[1], q[2], c.thr < 0 && c.v > .5 ? 2 : 1); A.aSp.needsUpdate = A.aCol.needsUpdate = true; return; } m.root.position.set(c.x, c.z + (Math.random() - .5) * j, -c.y); m.root.rotation.y = c.a; if (c.kind === 6) { m.root.rotation.order = 'YXZ'; m.root.rotation.x = c.roll; } else m.tilt.rotation.x = c.roll; m.tilt.rotation.z = c.pit + (Math.random() - .5) * j * .3; for (const w of m.wh) { w.m.rotation.z -= (c.v || 0) * dt / w.r; w.p.rotation.y = w.front ? c.steer * .45 : 0; } }
+  pose(dt) { const c = this.c, m = c.m, j = c.shake * .02; if (m.fleet) { const A = m.im.geometry.attributes, q = this.t.colour(this.t.types[c.t], c), lean = TWO(c.kind); m.root.rotation.order = 'YXZ'; m.root.position.set(c.x, c.z + (Math.random() - .5) * j, -c.y); m.root.rotation.set(lean ? c.roll : 0, c.a, 0); A.aSp.setXYZW(0, (c.dist || 0) % 62.83, c.steer * .5, lean ? 0 : c.roll, c.pit); A.aCol.setXYZW(0, q[0], q[1], q[2], c.thr < 0 && c.v > .5 ? 2 : 1); A.aSp.needsUpdate = A.aCol.needsUpdate = true; return; } m.root.position.set(c.x, c.z + (Math.random() - .5) * j, -c.y); m.root.rotation.y = c.a; if (c.kind === 6) { m.root.rotation.order = 'YXZ'; m.root.rotation.x = c.roll; } else m.tilt.rotation.x = c.roll; m.tilt.rotation.z = c.pit + (Math.random() - .5) * j * .3; for (const w of m.wh) { w.m.rotation.z -= (c.v || 0) * dt / w.r; w.p.rotation.y = w.front ? c.steer * .45 : 0; } }
 }

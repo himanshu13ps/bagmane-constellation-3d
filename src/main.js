@@ -4,10 +4,11 @@ import { World, load } from './world.js';
 import { Foliage } from './foliage.js';
 import { Person, loadMotion, loadBody } from './person.js';
 import { loadFleet, FLEET } from './cars.js';
+import { Riders } from './riders.js';
 import { Traffic } from './traffic.js';
 import { Day, PHASES, rainfall, Glow } from './day.js';
 import { People } from './people.js';
-import { Drive, SPEC } from './vehicle.js';
+import { Drive, SPEC, TWO } from './vehicle.js';
 import { Sound, STATIONS } from './sound.js';
 import { Play, ERRANDS } from './play.js';
 import { Post } from './post.js';
@@ -28,7 +29,7 @@ let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), anti
 renderer.toneMapping = THREE.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
 const DPR = Math.min(devicePixelRatio || 1, hi ? 1.75 : 1.35); let scale = 1;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .12, 7000);
-const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(hi ? 2048 : 1024); const sr = hi ? 46 : 32; Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 1, far: 320 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .06; scene.add(sun, sun.target);
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.setScalar(hi ? 2048 : 1024); const sr = hi ? 46 : 32; Object.assign(sun.shadow.camera, { left: -sr, right: sr, top: sr, bottom: -sr, near: 1, far: 320 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .11; scene.add(sun, sun.target);
 const sky = skyDome(); scene.add(sky);
 
 const P = { x: -158, y: 34.5, z: .1, yaw: .62, v: 0, vx: 0, vy: 0 }, V = { yaw: .62, pitch: .06, dist: 4.4, want: 4.4, first: false, d: 4.4 };   // yaw: compass angle from east, anticlockwise
@@ -83,7 +84,7 @@ async function boot() {
   world = new World(scene); world.init(core, tex); half = core.half; U.uLamp.value = lampMap(core.lamps); signs(core.signs);
   U.uNearR.value = hi ? 60 : 34; trees = new Foliage(scene, core, props, tex, hi); const motion = await motionP; person = new Person(await bodyHi, motion); scene.add(person.root); await frame();
   $('goText').textContent = 'Planting 17,000 trees'; await frame();
-  traffic = new Traffic(scene, core, props, world, hi ? 150 : 70, await fleetP); drive = new Drive(scene, traffic, world, props, core.mats); $('goText').textContent = 'Inviting the colleagues'; await frame(); people = new People(scene, world, hi ? 46 : 18, await crowdP, motion); rain = rainfall(hi ? 9000 : 3500); glow = new Glow(core.lamps, 900); scene.add(rain, glow.mesh); const lamp = props.meshes.find(m => m.name === 'lamp');
+  traffic = new Traffic(scene, core, props, world, hi ? 150 : 70, await fleetP); drive = new Drive(scene, traffic, world, props, core.mats); $('goText').textContent = 'Inviting the colleagues'; await frame(); people = new People(scene, world, hi ? 46 : 18, await crowdP, motion); traffic.riders = new Riders(scene, (await crowdP).map(b => b.body), motion); rain = rainfall(hi ? 9000 : 3500); glow = new Glow(core.lamps, 900); scene.add(rain, glow.mesh); const lamp = props.meshes.find(m => m.name === 'lamp');
   { const { solidGeo } = await import('./foliage.js'); const im = new THREE.InstancedMesh(solidGeo(props, lamp, core.mats), traffic.mat, core.lamps.length), o = new THREE.Object3D(); core.lamps.forEach(([x, y, a], i) => { o.position.set(x, .1, -y); o.rotation.y = a; o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.frustumCulled = false; im.castShadow = true; scene.add(im); }
   { const g = new THREE.Group(), ms = world.addChunk(props, props.chunks[0], g); traffic.setTrain(ms.map(m => { const im = new THREE.InstancedMesh(m.geometry, m.material, 12); im.frustumCulled = false; scene.add(im); return im; })); }
   world.shadow = 1; day = new Day(U.uSun.value); if (Q.has('dusk')) day.t = 20.5; if (Q.has('t')) day.t = +Q.get('t'); if (Q.has('rain')) { day.want = day.rain = day.wet = 1; } if (Q.has('fixed')) { day.rate = 0; day.auto = false; } day.apply(sun, renderer); longShadows(); coverMap(); trees.bake(renderer); trees.grass(world, hi ? 11000 : 2600);
@@ -142,7 +143,7 @@ function ridealong(dt) {
   const thr = Math.max(-1, Math.min(1, (K.has('f') ? 1 : 0) - (K.has('b') ? 1 : 0) + pedal.gas - pedal.brake)), st = Math.max(-1, Math.min(1, (K.has('l') ? 1 : 0) - (K.has('r') ? 1 : 0) - stick.x)), c = drive.update(dt, thr, st, K.has('hand')); P.x = c.x; P.y = c.y; P.z = c.z; P.yaw = c.a; P.v = Math.abs(c.v); P.vx = c.vx; P.vy = c.vy; if (c.hit > 1.2) snd.thud(c.hit);
   // wedged against something for a few seconds: set the vehicle back on the road
   if (thr && Math.hypot(c.x - (c.jx ?? 1e9), c.y - (c.jy ?? 1e9)) < 1.6) { if ((c.jam = (c.jam || 0) + dt) > 5) { const q = road(c.x, c.y); if (q && c.z < .5) { const f = Math.cos(q[2] - c.a) < 0 ? Math.PI : 0; c.x = q[0]; c.y = q[1]; c.a = q[2] + f; c.vx = c.vy = 0; c.steer = 0; tip('Back on the road'); } c.jam = 0; } } else { c.jam = 0; c.jx = c.x; c.jy = c.y; }
-  const o = c.s.seat; if (o) { person.root.visible = !V.first; person.root.position.set(o[0], o[1] - person.pose.body.rest[0][1] * o[3], o[2]); person.root.scale.setScalar(o[3]); person.root.rotation.y = Math.PI / 2; person.sit(c.steer, c.kind === 6 ? .10 : .13, c.kind === 6 ? .9 : 1, c.kind === 6 || c.kind === 3 ? .22 : .8); } else person.root.visible = false;
+  const o = c.s.seat; if (o) { person.root.visible = !V.first; person.root.position.set(o[0], o[1] - person.pose.body.rest[0][1] * o[3], o[2]); person.root.scale.setScalar(o[3]); person.root.rotation.y = Math.PI / 2; c.kind === 8 ? person.tuck(c.steer) : person.sit(c.steer, c.kind === 6 ? .10 : .13, c.kind === 6 ? .9 : 1, c.kind === 6 || c.kind === 3 ? .22 : .8); } else person.root.visible = false;
   const k = Math.round(Math.abs(c.v) * 3.6); if (k !== P.kmh) { P.kmh = k; $('kmh').textContent = k; }
 }
 function chase(dt, D) {
@@ -154,7 +155,7 @@ function chase(dt, D) {
 }
 let cand = null; const kindName = c => { const t = traffic.types[c.t]; return t.f ? t.f.label : SPEC[t.m.kind].name; };
 function prompt() {
-  let t = ''; cand = null; if (!photo && !drone) { if (P.ride) { if (Math.abs(P.ride.v) < 3) t = 'Get out'; } else { const p = people.closest(P, 1.9), f = drive.find(P); if (p && !(p.look > 0)) { cand = { p }; t = `Talk to ${p.name}`; } else if (f) { cand = { f }; t = `${f.k === 6 ? 'Ride' : 'Get in'} the ${kindName(f.c)}`; } } } const e = $('act'); if (e.dataset.t !== t) { e.dataset.t = t; e.hidden = !t; $('actT').textContent = t; }
+  let t = ''; cand = null; if (!photo && !drone) { if (P.ride) { if (Math.abs(P.ride.v) < 3) t = 'Get out'; } else { const p = people.closest(P, 1.9), f = drive.find(P); if (p && !(p.look > 0)) { cand = { p }; t = `Talk to ${p.name}`; } else if (f) { cand = { f }; t = `${TWO(f.k) ? 'Ride' : 'Get in'} the ${kindName(f.c)}`; } } } const e = $('act'); if (e.dataset.t !== t) { e.dataset.t = t; e.hidden = !t; $('actT').textContent = t; }
 }
 function act(force) {
   if (photo || drone && force !== true) return; if (P.ride) { if (Math.abs(P.ride.v) > 3 && force !== true) return tip('Slow down to get out'); const [x, y] = drive.leave(); P.ride = null; scene.add(person.root); person.root.scale.setScalar(1); P.x = x; P.y = y; P.vx = P.vy = 0; V.d = 3; kick = 0; if (post) post.out.uniforms.speed.value = 0; document.body.classList.remove('driving'); resize(); prompt(); return; }
@@ -162,7 +163,7 @@ function act(force) {
   const was = cand.f.kind, k = cand.f.k; drive.enter(cand.f); P.ride = drive.c; if (P.ride.s.seat) { P.ride.m.root.add(person.root); } P.yaw = P.ride.a; V.idle = 9; V.d = 3; document.body.classList.add('driving'); snd.tap(); if (was === 'cars') say('Driver', ['Take it, I was going for chai anyway.', 'Mind the speed breakers!', 'Sure, boss. Keys are inside.'][Math.random() * 3 | 0]); tip(touch ? 'Left thumb steers, pedals are on the right' : 'W A S D to drive, Space for handbrake, H to honk', 4200); prompt();
 }
 function horn() { if (mode !== 'walk') return; if (!P.ride) return; snd.horn(P.ride.kind); for (const p of people.list) if (!p.fixed && Math.hypot(p.x - P.x, p.y - P.y) < 12) p.look = 1.2; for (const c of traffic.cars) if (Math.hypot(c.x - P.x, c.y - P.y) < 16) c.wait = Math.max(0, c.wait - 1); }
-const LAMP = { 0: [.62, .82], 1: [.66, .95], 2: [.72, 1.03], 3: [.78, .55], 4: [.72, .9], 5: [.74, 1.0], 6: [.95, .74], 7: [.74, 1.02] };   // lamp heights: front, rear
+const LAMP = { 0: [.62, .82], 1: [.66, .95], 2: [.72, 1.03], 3: [.78, .55], 4: [.72, .9], 5: [.74, 1.0], 6: [.95, .74], 7: [.74, 1.02], 8: [.89, .96], 9: [.53, .83], 10: [.98, .86] };   // lamp heights: front, rear
 function lights() {
   const on = Math.max(day.night, day.rain * .5), R = P.ride; U.uHeadP.value.w = 0; if (R && on > .2) { const ca = Math.cos(R.a), sa = Math.sin(R.a); U.uHeadP.value.set(R.x + ca * R.len, R.z + .72, -(R.y + sa * R.len), 1.5 * on); U.uHeadD.value.set(ca, -.045, -sa).normalize(); }
   glow.begin(); if (on > .05) for (const c of moving()) { const d = Math.hypot(c.x - P.x, c.y - P.y); if (d > 330 || c.age !== undefined) continue; const ca = Math.cos(c.a), sa = Math.sin(c.a), k = traffic.types[c.t].m.kind, w = (c.hw || 1) * (k === 7 ? .72 : .64), br = c === R ? R.thr < 0 || K.has('hand') : c.stun > 0 || c.v < 1.5, one = w < .3, n = one ? c.len * .62 : c.len + (k === 7 ? -.12 : .06); for (const s of one ? [0] : [w, -w]) { glow.add(c.x + ca * n - sa * s, c.y + sa * n + ca * s, (c.z || .1) + LAMP[k][0], 1.25, 1.15, 1, .62); glow.add(c.x - ca * (k === 7 ? n + .06 : c.len + .06) - sa * s, c.y - sa * (k === 7 ? n + .06 : c.len + .06) + ca * s, (c.z || .1) + LAMP[k][1], br ? 1.8 : .8, .05, .03, br ? .6 : .38); } } glow.end(); glow.mesh.visible = on > .05;
@@ -196,10 +197,10 @@ function route(t) {     // shortest way along the lanes, for the line on the map
   return [[P.x, P.y], [t.x, t.y]];
 }
 function summon(kind) { let b = null; for (let r = 0; r < 60 && !b; r += 4) for (let a = 0; a < 6.28 && !b; a += .8) { const q = road(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r); if (!q || q[3] < 5) continue; const o = q[3] / 2 - 1.15, x = q[0] - Math.sin(q[2]) * o, y = q[1] + Math.cos(q[2]) * o; if (Math.hypot(x - P.x, y - P.y) < 5 || world.dist(x, y) < 1 || moving().some(c => Math.hypot(c.x - x, c.y - y) < 6)) continue; b = [x, y, q[2]]; } b ||= [P.x + 5, P.y, 0]; const t = traffic.kinds[kind][0], T = traffic.types[t], c = { x: b[0], y: b[1], z: world.height(b[0], b[1]), a: b[2], t, len: T.half, hw: T.w, v: 0, age: -120 }; traffic.left.push(c); return c; }
-function bay() { const L = traffic.parked.filter(p => { const k = traffic.types[p.t].m.kind, d = Math.hypot(p.x - P.x, p.y - P.y); return (k < 3 || k === 7) && d > 50 && d < 260 && Math.abs(p.x) < 260 && Math.abs(p.y) < 260; }).filter(p => { for (const s of [1, -1]) { let ok = true; for (let r = 3; r < 9; r += 1) if (world.dist(p.x + Math.cos(p.a) * r * s, p.y + Math.sin(p.a) * r * s) < 1.1) ok = false; if (ok) return true; } return false; }), p = L[Math.random() * L.length | 0] || traffic.parked[0], T = traffic.types[p.t]; traffic.parked = traffic.parked.filter(q => q !== p); traffic.tick = 0; world.free(p.x, p.y, p.a, T.half, T.w); return { x: p.x, y: p.y, a: p.a }; }
+function bay() { const L = traffic.parked.filter(p => { const k = traffic.types[p.t].m.kind, d = Math.hypot(p.x - P.x, p.y - P.y); return (k < 3 || k === 7 || k === 9) && d > 50 && d < 260 && Math.abs(p.x) < 260 && Math.abs(p.y) < 260; }).filter(p => { for (const s of [1, -1]) { let ok = true; for (let r = 3; r < 9; r += 1) if (world.dist(p.x + Math.cos(p.a) * r * s, p.y + Math.sin(p.a) * r * s) < 1.1) ok = false; if (ok) return true; } return false; }), p = L[Math.random() * L.length | 0] || traffic.parked[0], T = traffic.types[p.t]; traffic.parked = traffic.parked.filter(q => q !== p); traffic.tick = 0; world.free(p.x, p.y, p.a, T.half, T.w); return { x: p.x, y: p.y, a: p.a }; }
 function setup() {
   play = new Play({ P, scene, world, people, day, snd, spots: SPOTS, coins, toast, say, goal, tray, road, route, summon, bay, roof, cars: moving, busy: () => !!(drone || photo) }); coins(); snd.on = saved.sound ?? true;
-  for (const [k, x, y] of [[6, -166, 26], [3, -186, 19], [1, -118, 21], [7, -146, 34]]) { const q = road(x, y), o = q[3] / 2 - 1.1, t = traffic.kinds[k][0], T = traffic.types[t]; traffic.left.push({ x: q[0] - Math.sin(q[2]) * o, y: q[1] + Math.cos(q[2]) * o, z: .1, a: q[2], t, len: T.half, hw: T.w, v: 0, age: 0, keep: true }); }
+  for (const [k, x, y] of [[6, -166, 26], [3, -186, 19], [1, -118, 21], [7, -146, 34], [8, -152.5, 30], [9, -134, 27], [10, -176, 22], [8, -60, 60], [8, 70, -60]]) { const q = road(x, y), o = q[3] / 2 - 1.1, t = traffic.kinds[k][0], T = traffic.types[t]; traffic.left.push({ x: q[0] - Math.sin(q[2]) * o, y: q[1] + Math.cos(q[2]) * o, z: .1, a: q[2], t, len: T.half, hw: T.w, v: 0, age: 0, keep: true }); }
 }
 $('act').onclick = () => act(); $('bPhone').onclick = () => phone(); $('pX').onclick = () => phone(false); $('sRadio').onclick = () => radio(1); $('sCam').onclick = () => setPhoto(true); $('sTime').onclick = nextTime; $('sRain').onclick = () => { day.want = day.want ? 0 : 1; day.nextRain = 200; fillPhone(); tip(day.want ? 'Clouds are gathering' : 'The rain is easing'); }; $('sSound').onclick = () => { snd.mute(snd.on); saved.sound = snd.on; keep(); fillPhone(); }; $('sCine').onclick = () => { setCine(!cine); saved.cine = cine; keep(); };
 $('sDrone').onclick = () => { if (!play.s.drone) { if (play.s.coins < 150) return tip(`You need ${150 - play.s.coins} more coins`); play.s.coins -= 150; play.s.drone = true; play.save(); } phone(false); setDrone(true); }; $('bLand').onclick = () => setDrone(false); $('snap').onclick = snap; $('photoX').onclick = () => setPhoto(false); $('fov').oninput = e => { photo.fov = +e.target.value; resize(); };

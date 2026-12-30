@@ -1,6 +1,6 @@
 # Out of Office
 
-**Walk. Drive. Explore.** A small open world set in a tech park in Bengaluru, in the browser. You start under Banyan, the glass offices on slanted columns, and can walk, or drive any vehicle you find, around the campus and out along the Outer Ring Road. There is no violence: people step aside, vehicles never break, and a failed errand can always be tried again.
+**Walk. Drive. Explore.** A small open world set in a tech park in Bengaluru, in the browser. You start under Banyan, the glass offices on slanted columns, and can walk, or drive any vehicle you find (a super bike, a sports coupe and a desert buggy are waiting nearby), around the campus and out along the Outer Ring Road. There is no violence: people step aside, vehicles never break, and a failed errand can always be tried again.
 
 **Open it:** https://himanshu13ps.github.io/bagmane-constellation-3d/
 
