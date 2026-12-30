@@ -32,7 +32,8 @@ export class Pose {      // world turn of every bone, plus where the hips are
   carry() { for (const [s, k] of [['L', 1], ['R', -1]]) { this.aim('arm' + s, k * .16, -1, .10); this.aim('fore' + s, -k * .10, -.02, 1); this.aim('hand' + s, -k * .1, .05, 1); } }
   wave(t) { this.aim('armR', -.75, .55, .2); this.aim('foreR', -.25 + Math.sin(t) * .38, 1, .15); this.aim('handR', -.2 + Math.sin(t) * .5, 1, .1); }
 }
-export function bodyMaterial(map, side = THREE.FrontSide) { return patch(new THREE.MeshStandardMaterial({ map, roughness: .78, side, alphaTest: .5 }), { key: 'body' }); }
+export function bodyMaterial(map, side = THREE.DoubleSide) { return patch(new THREE.MeshStandardMaterial({ map, roughness: .78, side, alphaTest: .5 }), { key: 'body' }); }
+const GAIT = [['walk', 1.4], ['brisk', 2.0], ['run', 3.1], ['sprint', 5.2]];
 export class Person {
   constructor(body, M) {
     this.root = new THREE.Group(); this.M = M; this.pose = new Pose(body, M); const bones = M.bones.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; }); this.mesh = new THREE.SkinnedMesh(body.g, bodyMaterial(body.map)); this.bones = bones; bones.forEach(b => this.root.add(b)); this.mesh.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4()); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.phase = 0; this.t = 0; this.v = 0; this.amt = 0; this.carrying = 0;
@@ -41,7 +42,8 @@ export class Person {
   sit(steer, wide, hold, fold) { this.pose.sit(steer, wide, hold, fold); this.put(); }
   tuck(steer) { this.pose.tuck(steer); this.put(); }
   animate(dt, v) {
-    const { M, pose } = this; this.t += dt; this.v += (v - this.v) * (1 - Math.exp(-dt * 9)); const s = this.v, mv = sm(.08, .9, s), rn = sm(2.3, 4.2, s), stride = (M.walk.stride * (1 - rn) + M.run.stride * rn) * pose.leg * (.80 + .20 * Math.min(1, s / 1.4)); this.amt = mv; this.phase += dt * s / stride * Math.PI * 2; const p = this.phase / (Math.PI * 2);
-    pose.clear(); pose.add(M.idle, this.t / M.idle.dur, 1 - mv); pose.add(M.walk, p, mv * (1 - rn)); pose.add(M.run, p, mv * rn); this.carrying += ((this.carry ? 1 : 0) - this.carrying) * Math.min(1, dt * 8 + (dt ? 0 : 1)); if (this.carrying > .5) pose.carry(); this.put();
+    // stroll, brisk walk, jog and sprint are separate recordings, each mixed in around the speed it was recorded at, so arms and legs keep their natural beat
+    const { M, pose } = this; this.t += dt; this.v += (v - this.v) * (1 - Math.exp(-dt * 9)); const s = this.v, mv = sm(.08, .9, s), G = GAIT, w = [0, 0, 0, 0]; let i = 0; while (i < 2 && s > G[i + 1][1]) i++; const k = sm(G[i][1], G[i + 1][1], s); w[i] = 1 - k; w[i + 1] = k; const stride = (M[G[i][0]].stride * (1 - k) + M[G[i + 1][0]].stride * k) * pose.leg * (.72 + .28 * Math.min(1, s / 1.4)); this.amt = mv; this.phase += dt * s / stride * Math.PI * 2; const p = this.phase / (Math.PI * 2);
+    pose.clear(); pose.add(M.idle, this.t / M.idle.dur, 1 - mv); G.forEach((g, j) => pose.add(M[g[0]], p, mv * w[j])); this.carrying += ((this.carry ? 1 : 0) - this.carrying) * Math.min(1, dt * 8 + (dt ? 0 : 1)); if (this.carrying > .5) pose.carry(); this.put();
   }
 }

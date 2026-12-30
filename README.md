@@ -43,7 +43,7 @@ Useful address options: `?q=low` or `?q=high` sets the detail level, `?dusk` sta
 
 ## How it is put together
 
-- `tools/vehicles.py`, `tools/people.py` and `tools/motion.py` turn the downloaded models and motion capture into the small files in `data/v/` and `data/motion.bin`.
+- `tools/vehicles.py`, `tools/rocketbox.py` and `tools/people.py` turn the downloaded models and recorded walks into the small files in `data/v/` and `data/motion.bin`.
 - `tools/debadge.py` takes makers' logos and lettering off the vehicles, and `tools/stamp.py` gives each release its own version.
 - `tools/01_prep_map.py` turns OpenStreetMap data into roads, plots, trees and building outlines.
 - `tools/heroes.py`, `city.py` and `props.py` model the buildings, neighbourhood and vehicles. The same scripts built the Blender scene.
@@ -65,5 +65,5 @@ This is an unofficial fan project. The layout is based on a real tech park, but 
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The files in `data/` are derived from it and are available under the [ODbL](https://opendatacommons.org/licenses/odbl/).
 - Trees, textures and sky: [Poly Haven](https://polyhaven.com), CC0.
-- Vehicles and people: Sketchfab artists under CC BY 4.0, and motion from the CMU motion capture database. Full list in [data/CREDITS.md](data/CREDITS.md).
+- Vehicles: Sketchfab artists under CC BY 4.0. People and their movement: Microsoft Rocketbox, MIT licence. Full list in [data/CREDITS.md](data/CREDITS.md).
 - three.js: MIT. Anek Latin typeface by Ek Type: SIL Open Font License. Both licences are in `vendor/`.

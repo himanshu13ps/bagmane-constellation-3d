@@ -6,6 +6,8 @@ SRC,OUT,TEX=sys.argv[1:4]
 CFG={"casuals":dict(height=1.76,drop="Teeth|Eyelash|Cornea|none",tiles={"AvatarHead":(0,0,1024,1024),"outfit_top":(1024,0,512,512),"outfit_bottom":(1536,0,512,512),"AvatarBody":(1024,512,512,512),"outfit_shoes":(1536,512,256,256),"AvatarLeftEyeball":(1792,512,128,128),"AvatarRightEyeball":(1792,512,128,128),"glasses":(1792,640,128,128)},parts={"outfit_top":1,"outfit_bottom":2,"AvatarHead":3,"AvatarBody":3,"glasses":4},tris=(17000,2600),keep=dict(AvatarHead=.42))}
 CFG["indianman"]={**CFG["casuals"],"height":1.74}
 for n,h in(("eric",1.80),("nathan",1.79),("carla",1.68)):CFG[n]=dict(height=h,drop="none",size=(1024,1024),tiles={"*":(0,0,1024,1024)},parts={},tris=(20000,2700))
+# Microsoft Rocketbox people, written out by rocketbox.py. The player keeps full size textures, the crowd half.
+for n,h in(("arjun",1.77),("vikram",1.76),("rohit",1.75),("suresh",1.73),("daniel",1.78),("meera",1.66),("divya",1.68),("priya",1.65),("kavya",1.64),("sneha",1.67)):CFG[n]=dict(height=h,drop="none",size=(2048,1536),tiles={"skin_head":(0,0,1024,1024),"skin_body":(1024,0,1024,1024),"skin_opacity":(0,1024,1024,512)},parts={},tris=(9000,2700),cut="opacity",keep=dict(skin_head=1,skin_body=1,skin_opacity=1),double="opacity")
 B=["hips","spine","chest","neck","head","clavL","armL","foreL","handL","clavR","armR","foreR","handR","legL","shinL","footL","toeL","legR","shinR","footR","toeR"]
 PAR=[-1,0,1,2,3,2,5,6,7,2,9,10,11,0,13,14,15,0,17,18,19]
 def canon(n):
@@ -72,8 +74,9 @@ def build(name):
         x,y,w,h=s["tiles"].get(n) or s["tiles"]["*"];p=JM[n].get("pbrMetallicRoughness",{});t=p.get("baseColorTexture");c=np.array(p.get("baseColorFactor",[1,1,1,1])[:3])**.4545
         if t:im=image(J["textures"][t["index"]]["source"]);al=im[:,:,3] if im.ndim==3 and im.shape[2]==4 else None;im=im[:,:,:3] if im.ndim==3 else cv2.cvtColor(im,cv2.COLOR_GRAY2BGR);im=cv2.resize(im,(w,h),interpolation=cv2.INTER_AREA)
         else:im=np.full((h,w,3),255,np.uint8)
-        if "Head" in n:f=im.astype(np.float32);lum=f.mean(2,keepdims=True);im=f*(1-.55*np.clip((95-lum)/40,0,1))      # hair reads grey in daylight
+        if n=="AvatarHead":f=im.astype(np.float32);lum=f.mean(2,keepdims=True);im=f*(1-.55*np.clip((95-lum)/40,0,1))      # hair reads grey in daylight
         if t and al is not None and re.search('glass',n,re.I):print('glass alpha',np.unique(al,return_counts=True)[0][[0,-1]],(al<200).mean());AT[y:y+h,x:x+w,3]=np.where(cv2.resize(al,(w,h))>238,0,255)
+        if t and al is not None and s.get("cut") and s["cut"] in n:AT[y:y+h,x:x+w,3]=cv2.resize(al,(w,h),interpolation=cv2.INTER_AREA)
         AT[y:y+h,x:x+w,:3]=np.clip(im*c[::-1],0,255).astype(np.uint8);q=vm==i;a=U[q];a=np.where((a<0)|(a>1),a%1,a);uv[q]=np.stack([(x+1+a[:,0]*(w-2))/AW,(y+1+a[:,1]*(h-2))/AH],1);part[q]=s["parts"].get(n,0)
     cv2.imwrite(os.path.join(TEX,f"p_{name}.webp"),AT,[cv2.IMWRITE_WEBP_QUALITY,84])
     for l,nt in enumerate(s["tris"]):
